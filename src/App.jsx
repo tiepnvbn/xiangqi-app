@@ -2,6 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {START,parse,parseLoose,toFen,legal,apply,inCheck,red,pseudo,checkers,kingOf,outcome} from './xq.js';
 import {detect,finishCore,recognize,decodeTemplates,corrections,packTemplate,fixCell,loadUserTemplates,addUserTemplates,clearUserTemplates} from './vision.js';
 import {notes,gameText} from './notation.js';
+import {makeHost} from './engineHost.js';
 import {newGame,legalUp,pseudoUp,applyUp,inCheckUp,checkersUp,kingSq,outcomeUp,unseen,FULL} from './jieqi.js';
 import TPL from './templates.json';
 const TP=decodeTemplates(TPL);
@@ -44,10 +45,11 @@ export default function App({game='std',onHome}){
     setCap(!!b[m[1]]);setB(apply(b,m));return ''};
   useEffect(()=>{
     if(mode!=='play'||over||vs==='two'||turn===human)return;
-    wk.current??=new Worker(new URL('./engine.worker.js',import.meta.url),{type:'module'});
-    const id=++job.current,w=wk.current;setBusy(true);
-    w.onmessage=e=>{if(e.data.id!==job.current)return;setBusy(false);if(e.data.move){const t=move(e.data.move);if(e.data.info&&e.data.info.depth)setNote(t+(up?`Engine tried ${e.data.info.depth} possible deals of the hidden pieces in ${(e.data.info.ms/1000).toFixed(1)}s`:`Engine searched ${e.data.info.depth} moves deep in ${(e.data.info.ms/1000).toFixed(1)}s`));else if(t)setNote(t)}};
-    if(up)w.postMessage({id,variant:'up',b,hid,turn,keys:tl.slice(0,-1).map(x=>keyUpS(x)),level:lv});else w.postMessage({id,b,turn,timeline:tl.map(x=>({b:x.b,turn:x.turn})),level:lv});
+    wk.current??=makeHost(()=>new Worker(new URL('./engine.worker.js',import.meta.url),{type:'module'}),()=>import('./engineTask.js').then(m=>m.runTask));
+    const id=++job.current;setBusy(true);
+    const done=d=>{if(d.id!==job.current)return;setBusy(false);if(d.error){setNote('The engine failed: '+d.error);return}
+      if(d.move){const t=move(d.move);if(d.info&&d.info.depth)setNote(t+(up?`Engine tried ${d.info.depth} possible deals of the hidden pieces in ${(d.info.ms/1000).toFixed(1)}s`:`Engine searched ${d.info.depth} moves deep in ${(d.info.ms/1000).toFixed(1)}s`));else if(t)setNote(t)}};
+    wk.current.run(up?{id,variant:'up',b,hid,turn,keys:tl.slice(0,-1).map(x=>keyUpS(x)),level:lv}:{id,b,turn,timeline:tl.map(x=>({b:x.b,turn:x.turn})),level:lv},done);
     return()=>{job.current++;setBusy(false)};
   },[b,hid,turn,mode,human,lv,over,up,vs]);
   useEffect(()=>()=>{wk.current&&wk.current.terminate()},[]);
@@ -57,7 +59,9 @@ export default function App({game='std',onHome}){
       if(pal!=='x'&&!pal){setNote('Choose a piece in the palette first, then tap an empty point.');return}
       setFlags(f=>f.filter(x=>x!==i));setLearnedCells(f=>f.filter(x=>x!==i));const n=b.slice();n[i]=pal==='x'?'':pal;setB(n);setFix(null);setNote('');return}
     if(view!==null){setNote('Reviewing an earlier position. Press "Back to game" to continue.');return}
-    if(over||busy||(vs==='ai'&&turn!==human))return;
+    if(over)return;
+    if(busy){setNote('The engine is thinking… tap again once it has moved.');return}
+    if(vs==='ai'&&turn!==human)return;
     const mine=b[i]&&red(b[i])===(turn==='w');
     if(sel!==null&&ms.some(m=>m[0]===sel&&m[1]===i))return move([sel,i]);
     if(mine){setSel(i);setNote(ms.some(m=>m[0]===i)?'':chk?'This piece cannot get your general out of check.':'This piece has no legal moves (moving it would expose your general, or it is blocked).');return}

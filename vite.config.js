@@ -1,6 +1,7 @@
 import {defineConfig} from 'vite';import react from '@vitejs/plugin-react';import {VitePWA} from 'vite-plugin-pwa';
 const h={'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'};
 export default defineConfig({
+  define:{__BUILD__:JSON.stringify(new Date().toISOString().slice(0,16).replace('T',' ')+' UTC')},
   plugins:[react(),VitePWA({
     registerType:'autoUpdate',
     manifest:{name:'Board Games: Cờ tướng, Cờ úp, Cờ caro, Cờ vua',short_name:'Board Games',description:'Xiangqi, hidden-piece xiangqi (cờ úp) caro/gomoku and chess against an engine or a friend. Works offline.',

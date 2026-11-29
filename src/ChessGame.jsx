@@ -37,7 +37,9 @@ export default function ChessGame({onHome}){
   const goto=k=>{k=Math.max(0,Math.min(n,k));setView(k===n?null:k);setSel(null);setPromo(null)};
   const click=sq=>{
     if(view!==null){setNote('Reviewing an earlier position. Press "Back to game" to continue.');return}
-    if(over||busy||(ai&&turn!==human))return;
+    if(over)return;
+    if(busy){setNote('The engine is thinking… tap again once it has moved.');return}
+    if(ai&&turn!==human)return;
     const mv=legal.filter(m=>m.to===sq);
     if(mv.length){if(mv[0].promotion){setPromo({from:sel,to:sq});return}return play({from:sel,to:sq})}
     const p=game.get(sq);if(p&&p.color===turn){setSel(sq);setNote(game.moves({square:sq}).length?'':'This piece has no legal moves.')}else{setSel(null);setNote('')}};

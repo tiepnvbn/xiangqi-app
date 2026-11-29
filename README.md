@@ -112,3 +112,8 @@ To add another game: add an entry to `src/games.js`, an icon in `ICONS` in `src/
 ## 2 players on one device
 Every game has a **2 players** mode for two people sharing one screen/phone (no online play yet): caro and chess have a vs AI / 2 players switch, and Cờ tướng and Cờ úp have **vs Engine / 2 players (same screen)**. In 2-player mode no engine runs, both sides are moved by tapping, the board does not auto-rotate (use **Flip board** if you want to turn it), undo takes back one move, and the choice is remembered per game in the browser.
 In Cờ úp the hidden identities are unknown to both players, so sharing a screen leaks nothing.
+
+## Troubleshooting on phones
+- Engines run in Web Workers (`src/engineHost.js`). If a browser cannot start a worker, the search automatically runs on the main thread instead, so the game cannot hang waiting for the engine.
+- While an engine is thinking, taps on the board are ignored on purpose, and a hint now says so. High levels think for several seconds (cờ úp Master up to ~10s, caro Expert up to ~5s); lower the level if that feels slow on your phone.
+- Uncaught errors are shown in a red bar at the bottom of the screen (tap to hide), and the hub footer shows the build time, so you can tell whether an old cached version is running. To force an update: close the tab/app completely, open the site again, and check that the footer time changed (the offline cache updates on the second open).

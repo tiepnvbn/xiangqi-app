@@ -1,6 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {winAt,newBoard,playerAt,SIZES} from './caro.js';
 import {CARO_LEVELS} from './caroAI.js';
+import {makeHost} from './engineHost.js';
 const CS=32;
 const ld=(k,d)=>{try{const v=localStorage.getItem('caro_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem('caro_'+k,JSON.stringify(v))}catch(e){}};
@@ -16,13 +17,13 @@ export default function CaroGame({onHome}){
   useEffect(()=>()=>{wk.current&&wk.current.terminate()},[]);
   useEffect(()=>{
     if(!ai||over||turn===human)return;
-    wk.current??=new Worker(new URL('./caro.worker.js',import.meta.url),{type:'module'});
-    const id=++job.current,w=wk.current;setBusy(true);
-    w.onmessage=e=>{if(e.data.id!==job.current)return;setBusy(false);if(e.data.move!=null){setMoves(m=>[...m,{i:e.data.move,p:turn}]);if(e.data.info&&e.data.info.depth>1)setNote(`AI looked ${e.data.info.depth} moves ahead in ${(e.data.info.ms/1000).toFixed(1)}s`);else setNote('')}};
-    w.postMessage({id,board:b,N,player:turn,level:lv,rule});
+    wk.current??=makeHost(()=>new Worker(new URL('./caro.worker.js',import.meta.url),{type:'module'}),()=>import('./caroAI.js').then(m=>d=>{const r=m.thinkCaro(d);return{move:r&&r.move,info:r&&{depth:r.depth,ms:r.ms}}}));
+    const id=++job.current;setBusy(true);
+    wk.current.run({id,board:b,N,player:turn,level:lv,rule},d=>{if(d.id!==job.current)return;setBusy(false);if(d.error){setNote('The AI failed: '+d.error);return}
+      if(d.move!=null){setMoves(m=>[...m,{i:d.move,p:turn}]);if(d.info&&d.info.depth>1)setNote(`AI looked ${d.info.depth} moves ahead in ${(d.info.ms/1000).toFixed(1)}s`);else setNote('')}});
     return()=>{job.current++;setBusy(false)};
   },[moves,N,rule,vs,lv,human,over]);
-  const click=i=>{if(over||busy||b[i]||(ai&&turn!==human))return;setNote('');setMoves(m=>[...m,{i,p:turn}])};
+  const click=i=>{if(over||b[i])return;if(busy){setNote('The AI is thinking… tap again once it has moved.');return}if(ai&&turn!==human)return;setNote('');setMoves(m=>[...m,{i,p:turn}])};
   const undo=()=>{if(!moves.length)return;const k=ai&&turn===human?2:1;setMoves(m=>m.slice(0,Math.max(0,m.length-k)));setNote('')};
   const name=p=>p===1?'X':'O',who=p=>!ai?name(p):p===human?`You (${name(p)})`:`AI (${name(p)})`;
   const status=win?`${ai?(last.p===human?'You win! 🎉':'The AI wins'):`${name(last.p)} wins!`} — five in a row`:draw?'Draw: the board is full':`${who(turn)} to move`+(busy?' (thinking…)':'');

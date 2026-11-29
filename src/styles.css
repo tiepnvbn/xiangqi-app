@@ -47,3 +47,6 @@ button:disabled{opacity:.45;cursor:default}
 .card p{margin:0 0 10px;color:#cfc7b8;font-size:14px;line-height:1.45}
 .tags{display:flex;flex-wrap:wrap;gap:6px}.tag{font-size:12px;padding:2px 8px;border-radius:999px;background:#38322a;color:#d8cfbf}.tag.new{background:var(--accent);color:#fff;font-weight:700}
 @media (max-width:420px){.card{flex-direction:column}.card .ico{flex-basis:auto;width:84px}}
+/* touch: no double-tap-zoom delay on any control */
+html,body,button,select,input,a{touch-action:manipulation}
+.ver{margin-top:28px;color:#7d7566;font-size:12px}
