@@ -5,13 +5,20 @@ import {makeHost} from './engineHost.js';
 const CS=32;
 const ld=(k,d)=>{try{const v=localStorage.getItem('caro_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem('caro_'+k,JSON.stringify(v))}catch(e){}};
-export default function CaroGame({onHome}){
-  const [N,setN]=useState(()=>SIZES.includes(ld('N',15))?ld('N',15):15),[rule,setRule]=useState(()=>ld('rule','free')),[vs,setVs]=useState(()=>ld('vs','ai')),[lv,setLv]=useState(()=>Math.min(CARO_LEVELS.length-1,Math.max(0,ld('lv',2)))),[human,setHuman]=useState(1);
+export default function CaroGame({onHome,online}){
+  const [N,setN]=useState(()=>online?(SIZES.includes(online.config.n)?online.config.n:15):SIZES.includes(ld('N',15))?ld('N',15):15),[rule,setRule]=useState(()=>online?(online.config.rule==='vn'?'vn':'free'):ld('rule','free')),[vsRaw,setVs]=useState(()=>ld('vs','ai')),[lv,setLv]=useState(()=>Math.min(CARO_LEVELS.length-1,Math.max(0,ld('lv',2)))),[human,setHuman]=useState(1);
   const [moves,setMoves]=useState([]),[busy,setBusy]=useState(false),[hover,setHover]=useState(null),[note,setNote]=useState('');
+  const vs=online?'two':vsRaw;
   const wk=useRef(),job=useRef(0);
   const b=useMemo(()=>{const a=newBoard(N);for(const m of moves)a[m.i]=m.p;return a},[moves,N]);
   const last=moves.length?moves[moves.length-1]:null,win=useMemo(()=>last?winAt(b,N,last.i,rule):null,[b,last,N,rule]);
   const draw=!win&&moves.length>=N*N,over=!!win||draw,turn=playerAt(moves.length),ai=vs==='ai';
+  // online: follow the room's move list (X = first seat); report five-in-a-row / full board
+  const fromRoom=ms=>ms.map((m,k)=>({i:+m,p:playerAt(k)})).filter(m=>Number.isInteger(m.i)&&m.i>=0&&m.i<N*N);
+  const onMoves=online?online.moves.join('|'):'';
+  useEffect(()=>{if(online&&onMoves!==moves.map(m=>m.i).join('|'))setMoves(fromRoom(online.moves))},[onMoves]);
+  useEffect(()=>{if(!online||online.spectator||online.result!==null||moves.length!==online.ply)return;
+    if(win)online.report(String(last.p-1),'five');else if(draw)online.report('d','full')},[moves,online&&online.result,online&&online.ply]);
   const reset=()=>{job.current++;setMoves([]);setBusy(false);setNote('')};
   const set=(k,fn,v)=>{fn(v);sv(k,v);reset()};
   useEffect(()=>()=>{wk.current&&wk.current.terminate()},[]);
@@ -23,10 +30,12 @@ export default function CaroGame({onHome}){
       if(d.move!=null){setMoves(m=>[...m,{i:d.move,p:turn}]);if(d.info&&d.info.depth>1)setNote(`AI looked ${d.info.depth} moves ahead in ${(d.info.ms/1000).toFixed(1)}s`);else setNote('')}});
     return()=>{job.current++;setBusy(false)};
   },[moves,N,rule,vs,lv,human,over]);
-  const click=i=>{if(over||b[i])return;if(busy){setNote('The AI is thinking… tap again once it has moved.');return}if(ai&&turn!==human)return;setNote('');setMoves(m=>[...m,{i,p:turn}])};
+  const click=i=>{if(over||b[i])return;if(busy){setNote('The AI is thinking… tap again once it has moved.');return}if(online){if(online.spectator){setNote('You are watching this game.');return}if(!online.both){setNote('Waiting for your opponent to join.');return}if(!online.canMove||turn!==online.seat+1){setNote(online.result!==null?'The game is over.':'Wait for your opponent to move.');return}}
+    if(ai&&turn!==human)return;setNote('');setMoves(m=>[...m,{i,p:turn}]);
+    if(online)online.send(String(i),moves.length).then(r=>{if(!r.ok&&r.room)setMoves(fromRoom(r.room.moves))})};
   const undo=()=>{if(!moves.length)return;const k=ai&&turn===human?2:1;setMoves(m=>m.slice(0,Math.max(0,m.length-k)));setNote('')};
   const name=p=>p===1?'X':'O',who=p=>!ai?name(p):p===human?`You (${name(p)})`:`AI (${name(p)})`;
-  const status=win?`${ai?(last.p===human?'You win! 🎉':'The AI wins'):`${name(last.p)} wins!`} — five in a row`:draw?'Draw: the board is full':`${who(turn)} to move`+(busy?' (thinking…)':'');
+  const status=win?`${ai?(last.p===human?'You win! 🎉':'The AI wins'):`${name(last.p)} wins!`} — five in a row`:draw?'Draw: the board is full':online&&online.result!==null?'Game over':`${who(turn)} to move`+(busy?' (thinking…)':'');
   const size=N*CS,winSet=new Set(win||[]),wl=win&&win.length?[win[0],win[win.length-1]]:null,xy=i=>[(i%N)*CS+CS/2,((i/N)|0)*CS+CS/2];
   const lines=[];for(let k=0;k<=N;k++){lines.push(<path key={'h'+k} d={`M0 ${k*CS}H${size}`}/>,<path key={'v'+k} d={`M${k*CS} 0V${size}`}/>)}
   return <div className="wrap"><div className="boardbox sq">
@@ -43,13 +52,16 @@ export default function CaroGame({onHome}){
     </svg></div>
     <div className="panel">
       <div className="row"><button onClick={onHome}>← All games</button></div>
-      <h2 style={{margin:0}}>Cờ Caro · Gomoku</h2><div className="msg">{status}</div>{note&&<div className="note">{note}</div>}
+      <h2 style={{margin:0}}>Cờ Caro · Gomoku</h2><div className="msg">{status}</div>
+      {online&&online.bar}{note&&<div className="note">{note}</div>}
       <div className="note" style={{color:'#bbb'}}>Move {moves.length}{last?` · last: ${String.fromCharCode(97+last.i%N)}${N-((last.i/N)|0)} by ${name(last.p)}`:''}</div>
-      <div className="row"><button className={ai?'on':''} onClick={()=>set('vs',setVs,'ai')}>vs AI</button><button className={!ai?'on':''} onClick={()=>set('vs',setVs,'two')}>2 players</button></div>
+      {!online&&<div className="row"><button className={ai?'on':''} onClick={()=>set('vs',setVs,'ai')}>vs AI</button><button className={!ai?'on':''} onClick={()=>set('vs',setVs,'two')}>2 players</button><button onClick={()=>{location.hash='#/new/caro'}}>Play online</button></div>}
       {ai&&<div className="row"><select value={lv} onChange={e=>set('lv',setLv,+e.target.value)}>{CARO_LEVELS.map((l,i)=><option key={i} value={i}>{l.name}</option>)}</select>
         <select value={human} onChange={e=>{setHuman(+e.target.value);reset()}}><option value={1}>You: X (first)</option><option value={2}>You: O (second)</option></select></div>}
+      {!online&&<>
       <div className="row"><select value={N} onChange={e=>set('N',setN,+e.target.value)}>{SIZES.map(s=><option key={s} value={s}>{s}×{s} board</option>)}</select>
         <label style={{display:'flex',gap:6,alignItems:'center',fontSize:14}}><input type="checkbox" checked={rule==='vn'} onChange={e=>set('rule',setRule,e.target.checked?'vn':'free')}/>Blocked-both-ends rule</label></div>
+      </>}
       <div className="note" style={{color:'#999'}}>{rule==='vn'?'Five in a row wins unless BOTH ends are blocked by the opponent (board edges do not block).':'Five or more in a row wins.'}</div>
-      <div className="row"><button onClick={undo} disabled={!moves.length}>Undo</button><button onClick={reset}>New game</button></div>
+      {!online&&<div className="row"><button onClick={undo} disabled={!moves.length}>Undo</button><button onClick={reset}>New game</button></div>}
     </div></div>}

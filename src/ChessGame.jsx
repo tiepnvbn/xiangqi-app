@@ -6,21 +6,28 @@ const FILES='abcdefgh',START_FEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w 
 const ld=(k,d)=>{try{const v=localStorage.getItem('chess_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem('chess_'+k,JSON.stringify(v))}catch(e){}};
 const sqXY=(sq,fl)=>{const c=FILES.indexOf(sq[0]),r=8-+sq[1];return[(fl?7-c:c)*50+25,(fl?7-r:r)*50+25]};
-export default function ChessGame({onHome}){
+export default function ChessGame({onHome,online}){
   const [startFen,setStartFen]=useState(START_FEN),[hist,setHist]=useState([]);        // hist = list of SAN strings played from startFen
-  const [vs,setVs]=useState(()=>ld('vs','ai')),[lv,setLv]=useState(()=>Math.min(CHESS_LEVELS.length-1,Math.max(0,ld('lv',2)))),[human,setHuman]=useState('w'),[flip,setFlip]=useState(false);
+  const [vsRaw,setVs]=useState(()=>ld('vs','ai')),[lv,setLv]=useState(()=>Math.min(CHESS_LEVELS.length-1,Math.max(0,ld('lv',2)))),[human,setHuman]=useState('w'),[flip,setFlip]=useState(false);
   const [sel,setSel]=useState(null),[promo,setPromo]=useState(null),[view,setView]=useState(null),[busy,setBusy]=useState(false),[note,setNote]=useState(''),[msg,setMsg]=useState(''),[fenIn,setFenIn]=useState(''),[engine,setEngine]=useState('idle');
+  const vs=online?'two':vsRaw;
   const sf=useRef(null),histRef=useRef(null);
   // positions after every ply (index 0 = start), plus verbose move info
-  const {fens,moves,game}=useMemo(()=>{const c=new Chess(startFen),fens=[c.fen()],moves=[];for(const san of hist){const m=c.move(san);moves.push(m);fens.push(c.fen())}return{fens,moves,game:c}},[startFen,hist]);
+  const {fens,moves,game}=useMemo(()=>{const c=new Chess(startFen),fens=[c.fen()],moves=[];for(const san of hist){let m;try{m=c.move(san)}catch(e){break}moves.push(m);fens.push(c.fen())}return{fens,moves,game:c}},[startFen,hist]);
   const n=hist.length,cur=view??n,shown=useMemo(()=>view===null?game:new Chess(fens[view]),[view,game,fens]);
   const turn=game.turn(),ai=vs==='ai',lastMove=cur>0?moves[cur-1]:null;
   const over=game.isGameOver(),inChk=shown.inCheck();
-  const fl=flip!==(ai&&human==='b');
+  const fl=flip!==((ai&&human==='b')||(!!online&&online.seat===1));
+  // online: follow the room's move list; report results the rules decide (checkmate, stalemate, draws)
+  const onMoves=online?online.moves.join('|'):'';
+  useEffect(()=>{if(online&&onMoves!==hist.join('|'))setHist(online.moves.slice())},[onMoves]);
+  useEffect(()=>{if(!online||online.spectator||online.result!==null||view!==null||hist.length!==online.ply)return;
+    let r=null;if(game.isCheckmate())r=[String(turn==='w'?1:0),'checkmate'];else if(game.isStalemate())r=['d','stalemate'];else if(game.isDraw()||game.isThreefoldRepetition()||game.isInsufficientMaterial())r=['d','draw'];
+    if(r)online.report(r[0],r[1])},[hist,online&&online.result,online&&online.ply]);
   const board=shown.board(),legal=useMemo(()=>sel&&view===null?game.moves({square:sel,verbose:true}):[],[sel,game,view]);
   useEffect(()=>()=>{sf.current&&sf.current.terminate()},[]);
   const reset=(fen=START_FEN)=>{sf.current&&sf.current.cancel();setStartFen(fen);setHist([]);setSel(null);setPromo(null);setView(null);setNote('');setMsg('');setBusy(false)};
-  const play=mv=>{try{const c=new Chess(fens[n]);const m=c.move(mv);if(!m)return;setHist(h=>[...h,m.san]);setSel(null);setPromo(null);setNote('')}catch(e){}};
+  const play=mv=>{try{const c=new Chess(fens[n]);const m=c.move(mv);if(!m)return;setHist(h=>[...h,m.san]);setSel(null);setPromo(null);setNote('');if(online)online.send(m.san,n).then(r=>{if(!r.ok&&r.room)setHist(r.room.moves.slice())})}catch(e){}};
   // engine reply
   useEffect(()=>{
     if(!ai||over||turn===human||view!==null)return;let dead=false;setBusy(true);
@@ -38,6 +45,7 @@ export default function ChessGame({onHome}){
   const click=sq=>{
     if(view!==null){setNote('Reviewing an earlier position. Press "Back to game" to continue.');return}
     if(over)return;
+    if(online){if(online.spectator){setNote('You are watching this game.');return}if(!online.both){setNote('Waiting for your opponent to join.');return}if(!online.canMove||turn!==(online.seat===0?'w':'b')){setNote(online.result!==null?'The game is over.':'Wait for your opponent to move.');return}}
     if(busy){setNote('The engine is thinking… tap again once it has moved.');return}
     if(ai&&turn!==human)return;
     const mv=legal.filter(m=>m.to===sq);
@@ -54,6 +62,7 @@ export default function ChessGame({onHome}){
   if(game.isCheckmate())status=`Checkmate! ${name(turn==='w'?'b':'w')} wins`;
   else if(game.isStalemate())status='Draw: stalemate';else if(game.isThreefoldRepetition())status='Draw: the same position occurred 3 times';
   else if(game.isInsufficientMaterial())status='Draw: insufficient material';else if(game.isDraw())status='Draw: 50 moves without a capture or pawn move';
+  else if(online&&online.result!==null)status='Game over';
   else status=`${who(turn)} to move`+(busy?(engine==='loading'?' (loading engine…)':' (thinking…)'):'');
   const kingSq=inChk?(()=>{for(const row of board)for(const p of row)if(p&&p.type==='k'&&p.color===shown.turn())return p.square})():null;
   const caps=useMemo(()=>{const cnt={w:{p:8,n:2,b:2,r:2,q:1},b:{p:8,n:2,b:2,r:2,q:1}};for(const row of shown.board())for(const p of row)if(p&&p.type!=='k')cnt[p.color][p.type]--;return cnt},[shown]);
@@ -78,18 +87,19 @@ export default function ChessGame({onHome}){
     <div className="panel">
       <div className="row"><button onClick={onHome}>← All games</button></div>
       <h2 style={{margin:0}}>Cờ Vua · Chess</h2><div className="msg">{status}</div>
+      {online&&online.bar}
       {view!==null&&<div className="note">Reviewing move {view} of {n}. Arrow keys ◀ ▶ step through the game.</div>}
       {inChk&&!game.isCheckmate()&&<div className="warn">⚠ {name(shown.turn())} king is in check!</div>}
       {note&&<div className="note">{note}</div>}{msg&&<div className="msg">{msg}</div>}
       {startFen===START_FEN&&<div className="note" style={{color:'#bbb'}}>Captured by Black: {lost('w')||'–'} · by White: {lost('b')||'–'}</div>}
-      <div className="row"><button className={ai?'on':''} onClick={()=>{setVs('ai');sv('vs','ai');reset(startFen)}}>vs Engine</button><button className={!ai?'on':''} onClick={()=>{setVs('two');sv('vs','two');reset(startFen)}}>2 players</button></div>
+      {!online&&<div className="row"><button className={ai?'on':''} onClick={()=>{setVs('ai');sv('vs','ai');reset(startFen)}}>vs Engine</button><button className={!ai?'on':''} onClick={()=>{setVs('two');sv('vs','two');reset(startFen)}}>2 players</button><button onClick={()=>{location.hash='#/new/chess'}}>Play online</button></div>}
       {ai&&<div className="row"><select value={lv} onChange={e=>{setLv(+e.target.value);sv('lv',+e.target.value)}}>{CHESS_LEVELS.map((l,i)=><option key={i} value={i}>{l.name}</option>)}</select>
         <select value={human} onChange={e=>{setHuman(e.target.value);reset(startFen)}}><option value="w">You: White</option><option value="b">You: Black</option></select></div>}
-      <div className="row"><button onClick={undo} disabled={!n}>Undo</button><button onClick={()=>setFlip(f=>!f)}>Flip board</button><button onClick={()=>reset()}>New game</button></div>
+      <div className="row">{!online&&<button onClick={undo} disabled={!n}>Undo</button>}<button onClick={()=>setFlip(f=>!f)}>Flip board</button>{!online&&<button onClick={()=>reset()}>New game</button>}</div>
       <div className="hist" ref={histRef}>{!n&&<span className="note">No moves yet</span>}
         {mvRows.map(([i,a,b])=><span key={i}><span className="no">{Math.floor((i+startTurn)/2)+1}{startTurn&&i===0?'…':'.'}</span><button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{a}</button>{b&&<button className={'mv'+(cur===i+2?' cur':'')} onClick={()=>goto(i+2)}>{b}</button>}</span>)}</div>
       <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button>{view!==null&&<button onClick={()=>setView(null)}>Back to game</button>}</div>
-      {view!==null&&<div className="row"><button onClick={playFrom}>Play from this position</button></div>}
+      {view!==null&&!online&&<div className="row"><button onClick={playFrom}>Play from this position</button></div>}
       <div className="row"><button onClick={copy} disabled={!n}>Copy PGN</button><button onClick={download} disabled={!n}>Download PGN</button></div>
-      <div className="row"><input value={fenIn} onChange={e=>setFenIn(e.target.value)} placeholder="FEN"/><button onClick={loadFen}>Load</button><button onClick={()=>setFenIn(game.fen())}>Get</button></div>
+      {!online&&<div className="row"><input value={fenIn} onChange={e=>setFenIn(e.target.value)} placeholder="FEN"/><button onClick={loadFen}>Load</button><button onClick={()=>setFenIn(game.fen())}>Get</button></div>}
     </div></div>}

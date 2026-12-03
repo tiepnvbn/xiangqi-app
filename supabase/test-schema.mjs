@@ -1,0 +1,92 @@
+// Runs supabase/schema.sql on an in-process Postgres (PGlite) and exercises every function.  node supabase/test-schema.mjs
+import {PGlite} from '@electric-sql/pglite';
+import {readFileSync} from 'fs';
+const db=new PGlite();let bad=0;
+const ok=(n,c,x='')=>{if(!c)bad++;console.log(c?'ok  ':'FAIL',n,c?'':x)};
+const q=async(sql,p=[])=>(await db.query(sql,p)).rows;
+const call=async(fn,args)=>{const ph=args.map((_,i)=>`$${i+1}`).join(',');return(await q(`select public.${fn}(${ph}) as r`,args))[0].r};
+const err=async(fn,args)=>{try{await call(fn,args);return null}catch(e){return e.message}};
+const sql=readFileSync(new URL('./schema.sql',import.meta.url),'utf8');
+await db.exec(sql);await db.exec(sql);ok('schema runs twice without error',true);
+
+// create + join
+const a=await call('create_room',['chess','{}',600000,0,'Alice']);
+ok('creator gets seat 0 and a token',a.seat===0&&a.token.length>=32);
+ok('room json never contains tokens',!JSON.stringify(a.room).includes(a.token));
+ok('waiting: only seat 0 taken',JSON.stringify(a.room.seated)==='[true,false]'&&a.room.players[0]==='Alice');
+ok('move before the opponent joins is refused',(await err('make_move',[a.room.id,a.token,0,'e4']))==='waiting_for_opponent');
+const id=a.room.id;
+const b=await call('join_room',[id,null,'Bob']);
+ok('second visitor gets seat 1',b.seat===1&&b.token&&b.room.players[1]==='Bob');
+const s=await call('join_room',[id,null,'Carol']);
+ok('third visitor is a spectator (seat -1, no token)',s.seat===-1&&s.token===null);
+const re=await call('join_room',[id,a.token,'Alice2']);
+ok('rejoining with a token returns the same seat',re.seat===0&&re.token===a.token);
+ok('rejoin with a wrong token does not steal a seat',(await call('join_room',[id,'x'.repeat(64),'Mallory'])).seat===-1);
+
+// moves
+ok('spectator cannot move',(await err('make_move',[id,s.token,0,'e4']))==='not_seated');
+ok('wrong seat cannot move first',(await err('make_move',[id,b.token,0,'e5']))==='not_your_turn');
+ok('stale ply is refused',(await err('make_move',[id,a.token,5,'e4']))==='out_of_sync');
+ok('junk move text is refused',(await err('make_move',[id,a.token,0,"e4'; drop table rooms;--"]))==='bad_move');
+let r=await call('make_move',[id,a.token,0,'e4']);ok('seat 0 plays e4',r.ply===1&&r.moves[0]==='e4');
+ok('same player cannot move twice',(await err('make_move',[id,a.token,1,'d4']))==='not_your_turn');
+r=await call('make_move',[id,b.token,1,'e5']);ok('seat 1 replies',r.ply===2&&r.moves.length===2);
+ok('first moves do not use clock time',r.time_left[0]===600000&&r.time_left[1]===600000);
+// clock deducts from ply 2 on
+await q(`update rooms set last_move_at = clock_timestamp() - interval '30 seconds' where id=$1`,[id]);
+r=await call('make_move',[id,a.token,2,'Nf3']);
+ok('clock deducts ~30s from the mover only',r.time_left[0]>=568000&&r.time_left[0]<=571000&&r.time_left[1]===600000,JSON.stringify(r.time_left));
+
+// timeout
+await q(`update rooms set last_move_at = clock_timestamp() - interval '11 minutes' where id=$1`,[id]);
+ok('claim_timeout by a spectator ends the game for the slow player (seat 1)',(await call('claim_timeout',[id])).result==='0');
+const rr=(await q('select * from rooms where id=$1',[id]))[0];ok('reason timeout',rr.reason==='timeout'&&rr.time_left[1]===0);
+ok('no moves after the game is over',(await err('make_move',[id,b.token,3,'Nc6']))==='game_over');
+ok('result cannot be overwritten',(await call('set_result',[id,a.token,'1','checkmate'])).result==='0');
+
+// make_move noticing an expired clock itself
+const c=await call('create_room',['xiangqi','{}',60000,1,'Cy']);const d=await call('join_room',[c.room.id,null,'Di']);
+ok('creator asked for seat 1 got it',c.seat===1&&d.seat===0);
+for(const [t,ply,m] of [[d.token,0,'1,2'],[c.token,1,'3,4']])await call('make_move',[c.room.id,t,ply,m]);
+await q(`update rooms set last_move_at = clock_timestamp() - interval '2 minutes' where id=$1`,[c.room.id]);
+r=await call('make_move',[c.room.id,d.token,2,'5,6']);
+ok('late move is not applied; mover loses on time',r.result==='1'&&r.ply===2&&r.reason==='timeout');
+
+// unlimited game: claim_timeout never fires
+const u=await call('create_room',['caro','{"n":15}',0,0,'U']);await call('join_room',[u.room.id,null,'V']);
+ok('no clock: claim_timeout does nothing',(await call('claim_timeout',[u.room.id])).result===null);
+// resign
+const rs=await call('resign',[u.room.id,u.token]);ok('resign: other seat wins',rs.result==='1'&&rs.reason==='resign');
+ok('spectator cannot resign',(await err('resign',[u.room.id,null]))==='not_seated');
+// draw offers
+const e=await call('create_room',['chess','{}',0,0,'E']);const f=await call('join_room',[e.room.id,null,'F']);
+await call('offer_draw',[e.room.id,e.token]);
+ok('offerer cannot accept own offer',(await err('respond_draw',[e.room.id,e.token,true]))==='no_offer');
+ok('decline clears the offer',(await call('respond_draw',[e.room.id,f.token,false])).draw_offer===-1);
+await call('offer_draw',[e.room.id,f.token]);
+ok('accept ends in a draw',(await call('respond_draw',[e.room.id,e.token,true])).result==='d');
+// a move clears a pending offer
+const g=await call('create_room',['chess','{}',0,0,'G']);const h=await call('join_room',[g.room.id,null,'H']);
+await call('offer_draw',[g.room.id,h.token]);r=await call('make_move',[g.room.id,g.token,0,'e4']);ok('moving clears the draw offer',r.draw_offer===-1);
+// rule results
+ok('bad result value refused',(await err('set_result',[g.room.id,g.token,'2','checkmate']))==='bad_result');
+ok('bad reason refused',(await err('set_result',[g.room.id,g.token,'0','Check; mate']))==='bad_reason');
+ok('spectator cannot report a result',(await err('set_result',[g.room.id,'zzz','0','checkmate']))==='not_seated');
+ok('seated player reports checkmate',(await call('set_result',[g.room.id,g.token,'0','checkmate'])).result==='0');
+// rematch
+ok('rematch link allowed on a finished game',(await err('set_rematch',[u.room.id,u.token,'abcdef01']))===null);   // u is already resigned (finished)
+ok('rematch id must look like a room id',(await err('set_rematch',[u.room.id,u.token,'../etc']))==='bad_room');
+const live=await call('create_room',['chess','{}',0,0,'L']);await call('join_room',[live.room.id,null,'M']);
+ok('rematch refused for an unfinished game',(await err('set_rematch',[live.room.id,live.token,'abcdef01']))==='game_not_over');
+ok('only the first rematch link sticks',(await call('set_rematch',[u.room.id,u.token,'11111111'])).rematch==='abcdef01');
+// validation
+ok('unknown game refused',(await err('create_room',['go','{}',0,0,'x']))==='bad_game');
+ok('absurd clock refused',(await err('create_room',['chess','{}',99999999,0,'x']))==='bad_clock');
+ok('missing room reported',(await err('join_room',['nope',null,'x']))==='no_room');
+ok('name is trimmed to 24 chars',(await call('create_room',['chess','{}',0,0,'n'.repeat(60)])).room.players[0].length===24);
+ok('random seat when none asked',[0,1].includes((await call('create_room',['chess','{}',0,-1,'R'])).seat));
+// secrets table is separate and not part of rooms
+ok('room_secrets holds the tokens',(await q('select tokens from room_secrets where room_id=$1',[id]))[0].tokens.includes(a.token));
+ok('cleanup removes only stale rooms',await (async()=>{await q(`update rooms set updated_at = now() - interval '8 days' where id=$1`,[id]);const n=(await q('select public.cleanup_rooms() as n'))[0].n;return n===1})());
+console.log(bad?bad+' FAILED':'all SQL tests passed');process.exit(bad?1:0);

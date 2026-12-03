@@ -2,6 +2,8 @@ import {useEffect,useState} from 'react';
 import {GAMES} from './games.js';
 import App from './App.jsx';
 import CaroGame from './CaroGame.jsx';
+import RoomPage from './RoomPage.jsx';
+import NewRoom from './NewRoom.jsx';
 import ChessGame from './ChessGame.jsx';
 const read=()=>(typeof location==='undefined'?'':location.hash.replace(/^#\/?/,''));
 // Hand-drawn icons (no external images, no text characters)
@@ -24,6 +26,9 @@ export default function Hub(){
   const [route,setRoute]=useState(read);
   useEffect(()=>{const f=()=>setRoute(read());window.addEventListener('hashchange',f);return()=>window.removeEventListener('hashchange',f)},[]);
   const go=r=>{location.hash=r?'#/'+r:'#/'};
+  const parts=route.split('/');
+  if(parts[0]==='room'&&/^[0-9a-f]{8}$/.test(parts[2]||''))return <RoomPage key={parts[2]} id={parts[2]} onHome={()=>go('')} onGo={id=>go('room/x/'+id)}/>;
+  if(parts[0]==='new')return <NewRoom key={parts[1]} game={parts[1]} onHome={()=>go('')} onGo={(id,g)=>go('room/'+(g||'x')+'/'+id)}/>;
   if(route==='xiangqi')return <App key="std" game="std" onHome={()=>go('')}/>;
   if(route==='jieqi')return <App key="up" game="up" onHome={()=>go('')}/>;
   if(route==='chess')return <ChessGame onHome={()=>go('')}/>;
@@ -31,4 +36,7 @@ export default function Hub(){
   return <main className="hub"><header><h1>Board Games</h1><p>Chọn một trò chơi · Pick a game. Everything runs on your device and works offline.</p></header>
     <div className="cards">{GAMES.map(g=>{const Icon=ICONS[g.id];return <a key={g.id} className="card" href={'#/'+g.id} style={{'--accent':g.color}}>
       <div className="ico"><Icon/></div><div className="ct"><h2>{g.title}</h2><div className="sub">{g.sub}</div><p>{g.desc}</p>
-      <div className="tags">{g.tags.map(t=><span key={t} className={t==='new'?'tag new':'tag'}>{t}</span>)}</div></div></a>})}</div><footer className="ver">Build {__BUILD__}</footer></main>}
+      <div className="tags">{g.tags.map(t=><span key={t} className={t==='new'?'tag new':'tag'}>{t}</span>)}</div></div></a>})}</div><section className="online"><h2>Play a friend online</h2><p>No sign-up: create a room, send the link, play live with a clock. Spectators can watch.</p>
+      <div className="row">{[['xiangqi','Cờ tướng'],['chess','Cờ vua'],['caro','Cờ caro']].map(([g,t])=><a key={g} className="btn" href={'#/new/'+g}>{t}</a>)}</div>
+      <div className="note">Cờ úp online is not available yet (hidden pieces need a secure server).</div></section>
+    <footer className="ver">Build {__BUILD__}</footer></main>}

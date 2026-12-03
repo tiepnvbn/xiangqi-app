@@ -7,17 +7,19 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node src/test.js && node src/test.jieqi.js && node src/test.caro.js && node src/test.chess.js",
+    "test": "node src/test.js && node src/test.jieqi.js && node src/test.caro.js && node src/test.chess.js && node supabase/test-schema.mjs",
     "predev": "node scripts/copy-stockfish.mjs",
     "prebuild": "node scripts/copy-stockfish.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "chess.js": "^1.4.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "stockfish": "^19.0.1"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
     "@vitejs/plugin-react": "^4.3.1",
     "vite": "^5.4.0",
     "vite-plugin-pwa": "^2.0.0"

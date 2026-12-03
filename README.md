@@ -117,3 +117,20 @@ In Cờ úp the hidden identities are unknown to both players, so sharing a scre
 - Engines run in Web Workers (`src/engineHost.js`). If a browser cannot start a worker, the search automatically runs on the main thread instead, so the game cannot hang waiting for the engine.
 - While an engine is thinking, taps on the board are ignored on purpose, and a hint now says so. High levels think for several seconds (cờ úp Master up to ~10s, caro Expert up to ~5s); lower the level if that feels slow on your phone.
 - Uncaught errors are shown in a red bar at the bottom of the screen (tap to hide), and the hub footer shows the build time, so you can tell whether an old cached version is running. To force an update: close the tab/app completely, open the site again, and check that the footer time changed (the offline cache updates on the second open).
+
+## Online rooms (play a friend via link)
+
+Cờ tướng, Cờ vua and Cờ caro support live 2-player rooms: **Hub → "Play a friend online"** → create a room → send the link. Optional clock, random/chosen side, spectators, resign, draw offers, rematch. Cờ úp online is not available (hidden pieces need a trusted server).
+
+### One-time Supabase setup
+1. Open your Supabase project → **SQL Editor** → New query.
+2. Paste the whole of `supabase/schema.sql` and press **Run** (safe to re-run).
+3. The project URL and publishable key are in `src/online/config.js` (override with `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`). Never put a `service_role` key in this repo.
+
+### Limitations
+- Move legality and results are checked in the players' browsers; the server enforces turn order, clocks and seats only. Fine for friendly games, not for ranked play.
+- No rate limiting/spam protection yet.
+- Supabase free projects pause after about a week of inactivity (resume from the dashboard).
+
+### Testing without a server
+`npm test` runs the SQL against an in-browser Postgres (PGlite). Add `?mock=1` to the URL to run rooms across tabs of one browser with no server.

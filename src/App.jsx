@@ -25,12 +25,13 @@ function UpInfo({b,hid}){
     const un=unseen(b,hid,side),face=Object.entries(un).map(([k,n])=>n+'× '+NAME[k]).join(', ');
     return <div key={side} className="note"><b>{side==='w'?'Red':'Black'}</b> · face-down pieces left: {Object.values(un).reduce((a,x)=>a+x,0)}{face?` (${face})`:''}{lost.length?` · captured: ${lost.map(k=>glyph(side==='w'?k:k.toLowerCase())).join(' ')}`:''}</div>};
   return <div className="fixbox"><div className="note">Every piece except the generals starts face-down (shown as ?). A face-down piece moves like the piece that normally starts on that point, then turns over and moves as what it really is. Nobody knows what a face-down piece is until it moves or is captured.</div>{row('w')}{row('b')}</div>}
-export default function App({game='std',onHome}){
+export default function App({game='std',onHome,online:onl}){
   const [g0]=useState(()=>game==='up'?newGame():null);
   const [b,setB]=useState(()=>g0?g0.b:parse(START).b),[turn,setTurn]=useState('w'),[hist,setHist]=useState([]),[hid,setHid]=useState(()=>g0?g0.hid:NO_HID);
   const variant=game;
   const up=variant==='up';
-  const [vs,setVsRaw]=useState(()=>{try{return localStorage.getItem('vs_'+game)==='two'?'two':'ai'}catch(e){return'ai'}});
+  const [vsRaw,setVsRaw]=useState(()=>{try{return localStorage.getItem('vs_'+game)==='two'?'two':'ai'}catch(e){return'ai'}});
+  const vs=onl?'two':vsRaw;
   const setVs=v=>{setVsRaw(v);try{localStorage.setItem('vs_'+game,v)}catch(e){}};
   const [sel,setSel]=useState(null),[mode,setMode]=useState('play'),[lv,setLv]=useState(3),[human,setHuman]=useState('w');
   const [flags,setFlags]=useState([]),[fix,setFix]=useState(null),[userT,setUserT]=useState(()=>decodeTemplates(loadUserTemplates(),true)),[hasDet,setHasDet]=useState(false),[view,setView]=useState(null),[flip,setFlip]=useState(false),[online,setOnline]=useState(typeof navigator==='undefined'?true:navigator.onLine),[last,setLast]=useState(null),[cap,setCap]=useState(false),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[pal,setPal]=useState(null),[learnedCells,setLearnedCells]=useState([]),[fen,setFen]=useState(''),[msg,setMsg]=useState('');
@@ -40,9 +41,19 @@ export default function App({game='std',onHome}){
   const res=useMemo(()=>mode==='play'&&ms.length?(up?outcomeUp(tl):outcome(tl)):null,[tl,mode,ms,up]);
   const noMoves=mode==='play'&&!ms.length,over=noMoves||!!res;
   const chk=mode==='play'&&(up?inCheckUp(b,hid,turn):inCheck(b,turn)),atk=chk?(up?checkersUp(b,hid,turn):checkers(b,turn)):[];
-  const move=m=>{setHist(h=>[...h,{b,hid,turn,last,cap}]);setLast(m);setTurn(turn==='w'?'b':'w');setSel(null);setNote('');
+  const moveLocal=m=>{setHist(h=>[...h,{b,hid,turn,last,cap}]);setLast(m);setTurn(turn==='w'?'b':'w');setSel(null);setNote('');
     if(up){const r=applyUp(b,hid,m);setCap(!!r.captured);setB(r.b);setHid(r.hid);return r.revealed?`${turn==='w'?'Red':'Black'} turned over ${'AEIOU'.includes(NAME[r.revealed.toUpperCase()][0])?'an':'a'} ${NAME[r.revealed.toUpperCase()]}. `:''}
     setCap(!!b[m[1]]);setB(apply(b,m));return ''};
+  // online: moves travel as "from,to"; the room's move list is replayed from the start position
+  const replay=strs=>{let cb=parse(START).b,ct='w',lh=[],ll=null,cc=false;
+    for(const sx of strs){const[f,t]=sx.split(',').map(Number);if(!(f>=0&&f<90&&t>=0&&t<90))break;lh.push({b:cb,hid:NO_HID,turn:ct,last:ll,cap:cc});cc=!!cb[t];ll=[f,t];cb=apply(cb,[f,t]);ct=ct==='w'?'b':'w'}
+    setHist(lh);setB(cb);setHid(NO_HID);setTurn(ct);setLast(ll);setCap(cc);setSel(null);setNote('');setView(null)};
+  const move=m=>{const t=moveLocal(m);if(onl)onl.send(m[0]+','+m[1],hist.length).then(r=>{if(!r.ok&&r.room)replay(r.room.moves)});return t};
+  const onMoves=onl?onl.moves.join('|'):'',localStr=states.slice(1).map(x=>x.last?x.last[0]+','+x.last[1]:'').join('|');
+  useEffect(()=>{if(onl&&onMoves!==localStr)replay(onl.moves)},[onMoves]);
+  useEffect(()=>{if(!onl||onl.spectator||onl.result!==null||mode!=='play'||view!==null||hist.length!==onl.ply)return;
+    let r=null;if(noMoves)r=[String(turn==='w'?1:0),'checkmate'];else if(res)r=[res.winner==='w'?'0':res.winner==='b'?'1':'d','rule'];
+    if(r)onl.report(r[0],r[1])},[hist,onl&&onl.result,onl&&onl.ply,noMoves,res]);
   useEffect(()=>{
     if(mode!=='play'||over||vs==='two'||turn===human)return;
     wk.current??=makeHost(()=>new Worker(new URL('./engine.worker.js',import.meta.url),{type:'module'}),()=>import('./engineTask.js').then(m=>m.runTask));
@@ -60,6 +71,7 @@ export default function App({game='std',onHome}){
       setFlags(f=>f.filter(x=>x!==i));setLearnedCells(f=>f.filter(x=>x!==i));const n=b.slice();n[i]=pal==='x'?'':pal;setB(n);setFix(null);setNote('');return}
     if(view!==null){setNote('Reviewing an earlier position. Press "Back to game" to continue.');return}
     if(over)return;
+    if(onl){if(onl.spectator){setNote('You are watching this game.');return}if(!onl.both){setNote('Waiting for your opponent to join.');return}if(!onl.canMove||turn!==(onl.seat===0?'w':'b')){setNote(onl.result!==null?'The game is over.':'Wait for your opponent to move.');return}}
     if(busy){setNote('The engine is thinking… tap again once it has moved.');return}
     if(vs==='ai'&&turn!==human)return;
     const mine=b[i]&&red(b[i])===(turn==='w');
@@ -101,7 +113,7 @@ export default function App({game='std',onHome}){
   const n=states.length-1,cur=view??n,goto=k=>{k=Math.max(0,Math.min(n,k));setView(k===n?null:k);setSel(null)};
   const sv=view!==null&&mode==='play'?states[Math.min(view,n)]:null,db=sv?sv.b:b,dHid=sv?sv.hid:hid,dTurn=sv?sv.turn:turn,dLast=mode==='play'?(sv?sv.last:last):null;
   const dchk=mode==='play'&&(up?inCheckUp(db,dHid,dTurn):inCheck(db,dTurn)),datk=dchk?(up?checkersUp(db,dHid,dTurn):checkers(db,dTurn)):[],dKing=dchk?(up?kingSq(db,dTurn):kingOf(db,dTurn)):-1,dWho=dTurn==='w'?'Red':'Black';
-  const fl=flip!==(vs==='ai'&&human==='b'),px=i=>X(fl?8-i%9:i%9),py=i=>Y(fl?9-((i/9)|0):((i/9)|0));
+  const fl=flip!==((vs==='ai'&&human==='b')||(!!onl&&onl.seat===1)),px=i=>X(fl?8-i%9:i%9),py=i=>Y(fl?9-((i/9)|0):((i/9)|0));
   const mv=useMemo(()=>up?upNotes(states):notes(states),[states,up]);
   const resStr=res?(res.winner==='w'?'1-0':res.winner==='b'?'0-1':'1/2-1/2'):noMoves?(turn==='w'?'0-1':'1-0'):'*';
   const exportText=()=>up?upGameText(mv,resStr):gameText(states,resStr,new Date().toISOString().slice(0,10).replace(/-/g,'.'));
@@ -113,7 +125,7 @@ export default function App({game='std',onHome}){
   useEffect(()=>{const el=histRef.current;if(el&&view===null)el.scrollTop=el.scrollHeight},[n,view]);
   const targets=sel!==null?ms.filter(m=>m[0]===sel).map(m=>m[1]):[];
   const who=turn==='w'?'Red':'Black',other=turn==='w'?'Black':'Red';
-  const status=mode==='edit'?'Edit mode':noMoves?(chk?`Checkmate! ${other} wins`:`${who} has no legal moves: ${other} wins`):res?res.text:`${who} to move`+(busy?' (thinking…)':'');
+  const status=onl&&onl.result!==null?'Game over':mode==='edit'?'Edit mode':noMoves?(chk?`Checkmate! ${other} wins`:`${who} has no legal moves: ${other} wins`):res?res.text:`${who} to move`+(busy?' (thinking…)':'');
   const lines=[];for(let r=0;r<10;r++)lines.push([X(0),Y(r),X(8),Y(r)]);
   for(let c=0;c<9;c++){if(c===0||c===8)lines.push([X(c),Y(0),X(c),Y(9)]);else lines.push([X(c),Y(0),X(c),Y(4)],[X(c),Y(5),X(c),Y(9)])}
   [[3,0,5,2],[5,0,3,2],[3,7,5,9],[5,7,3,9]].forEach(([a,r,c,s])=>lines.push([X(a),Y(r),X(c),Y(s)]));
@@ -135,19 +147,19 @@ export default function App({game='std',onHome}){
         {!sv&&targets.includes(i)&&<circle cx={cx} cy={cy} r="7" fill="#2a7" opacity=".7" pointerEvents="none"/>}</g>})}
     </svg></div>
     <div className="panel">
-      {onHome&&<div className="row"><button onClick={onHome}>← All games</button></div>}<h2 style={{margin:0}}>{up?'Cờ Úp · Hidden Xiangqi':'Cờ Tướng · Xiangqi'}</h2><div className="msg">{status}</div>{sv&&<div className="note">Reviewing move {view} of {n}. Arrow keys ◀ ▶ step through the game.</div>}{dchk&&(sv||!noMoves)&&<div className="warn">⚠ {dWho} general is in check!{!sv&&(vs==='two'||turn===human)?' Capture the attacker, block, or move the general.':''}</div>}{!online&&<div className="note">Offline: playing and photo scanning on this device still work; only the AI fallback needs a connection.</div>}{note&&<div className="note">{note}</div>}<div className="msg">{msg}</div>
-      {!up&&<div className="row"><button className={mode==='play'?'on':''} onClick={play}>{vs==='ai'?'Play vs engine':'Play'}</button>
+      {onHome&&<div className="row"><button onClick={onHome}>← All games</button></div>}<h2 style={{margin:0}}>{up?'Cờ Úp · Hidden Xiangqi':'Cờ Tướng · Xiangqi'}</h2><div className="msg">{status}</div>{onl&&onl.bar}{sv&&<div className="note">Reviewing move {view} of {n}. Arrow keys ◀ ▶ step through the game.</div>}{dchk&&(sv||!noMoves)&&<div className="warn">⚠ {dWho} general is in check!{!sv&&(vs==='two'||turn===human)?' Capture the attacker, block, or move the general.':''}</div>}{!online&&<div className="note">Offline: playing and photo scanning on this device still work; only the AI fallback needs a connection.</div>}{note&&<div className="note">{note}</div>}<div className="msg">{msg}</div>
+      {!up&&!onl&&<div className="row"><button className={mode==='play'?'on':''} onClick={play}>{vs==='ai'?'Play vs engine':'Play'}</button>
         <button className={mode==='edit'?'on':''} onClick={()=>{setView(null);setMode('edit')}}>Set up position</button></div>}
-      <div className="row"><button className={vs==='ai'?'on':''} onClick={()=>setVs('ai')}>vs Engine</button><button className={vs==='two'?'on':''} onClick={()=>setVs('two')}>2 players (same screen)</button></div>
+      {!onl&&<div className="row"><button className={vs==='ai'?'on':''} onClick={()=>setVs('ai')}>vs Engine</button><button className={vs==='two'?'on':''} onClick={()=>setVs('two')}>2 players (same screen)</button>{!up&&<button onClick={()=>{location.hash='#/new/xiangqi'}}>Play online</button>}</div>}
       {vs==='ai'&&<div className="row"><select value={lv} onChange={e=>setLv(+e.target.value)}>{LEVELS.map((l,i)=><option key={i} value={i}>{l}</option>)}</select>
         <select value={human} onChange={e=>setHuman(e.target.value)}><option value="w">You: Red</option><option value="b">You: Black</option></select></div>}
-      <div className="row"><button onClick={undo}>Undo</button><button onClick={()=>setFlip(f=>!f)}>Flip board</button><button onClick={()=>startVariant(variant)}>New game</button></div>
+      <div className="row">{!onl&&<button onClick={undo}>Undo</button>}<button onClick={()=>setFlip(f=>!f)}>Flip board</button>{!onl&&<button onClick={()=>startVariant(variant)}>New game</button>}</div>
       {up&&<UpInfo b={b} hid={hid}/>}
       {mode==='play'&&<><div className="hist" ref={histRef}>{mv.length===0&&<span className="note">No moves yet</span>}
         {mv.map((t,i)=>{const first=states[0].turn,mover=i%2===0?first:first==='w'?'b':'w';
           return <span key={i}>{mover==='w'&&<span className="no">{Math.floor((i+(first==='w'?0:1))/2)+1}.</span>}<button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{t}</button></span>})}</div>
         <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button>{sv&&<button onClick={()=>setView(null)}>Back to game</button>}</div>
-        {sv&&<div className="row"><button onClick={playFrom}>Play from this position</button></div>}
+        {sv&&!onl&&<div className="row"><button onClick={playFrom}>Play from this position</button></div>}
         <div className="row"><button onClick={copyMoves}>Copy moves</button><button onClick={downloadGame}>Download game</button></div></>}
       {mode==='edit'&&<>
         {fix!==null&&b[fix]&&(()=>{const inf=scanInfo.current&&scanInfo.current[fix],isRed=b[fix]===b[fix].toUpperCase(),order=[...new Set([...(inf?[inf.cls,...inf.alts]:[]),...'KABNRCP'])];
@@ -162,7 +174,7 @@ export default function App({game='std',onHome}){
           <button onClick={()=>setB(Array(90).fill(''))}>Clear</button>{hasDet&&<button onClick={aiReread}>Re-read with AI</button>}</div>
         {userT.length>0&&<div className="row"><button onClick={()=>{clearUserTemplates();setUserT([]);setMsg('Saved corrections cleared.')}}>Forget saved corrections ({userT.length})</button></div>}
         <div className="row">Shift all: <button onClick={()=>shift(0,-1)}>←</button><button onClick={()=>shift(0,1)}>→</button><button onClick={()=>shift(-1,0)}>↑</button><button onClick={()=>shift(1,0)}>↓</button></div></>}
-      {!up&&<><div className="row"><input value={fen} onChange={e=>setFen(e.target.value)} placeholder="FEN"/>
+      {!up&&!onl&&<><div className="row"><input value={fen} onChange={e=>setFen(e.target.value)} placeholder="FEN"/>
         <button onClick={()=>load(fen)}>Load</button><button onClick={()=>setFen(toFen(b,turn))}>Get</button></div>
       <label>Image to position: <input type="file" accept="image/*" onChange={e=>{const f=e.target.files[0];e.target.value='';scan(f)}}/></label></>}
     </div></div>;

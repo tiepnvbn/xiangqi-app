@@ -50,3 +50,22 @@ button:disabled{opacity:.45;cursor:default}
 /* touch: no double-tap-zoom delay on any control */
 html,body,button,select,input,a{touch-action:manipulation}
 .ver{margin-top:28px;color:#7d7566;font-size:12px}
+/* online rooms */
+.onl{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid #3a342b;border-radius:10px;background:#211e1a}
+.onl .players{display:flex;flex-direction:column;gap:4px}
+.onl .pl{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:8px;background:#2a2620;border:1px solid transparent}
+.onl .pl.turn{border-color:#c9a45c;background:#33302a}
+.onl .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.onl .col{font-size:12px;color:#a99}
+.onl .clk{font-variant-numeric:tabular-nums;font-weight:700;min-width:48px;text-align:right}
+.onl .clk.run{color:#fff}.onl .clk.low{color:#ff6b5e}
+.onl .dot{width:9px;height:9px;border-radius:50%;background:#777;flex:none}.onl .dot.on{background:#3ecf70}.onl .dot.off{background:#c9a45c}
+.onl .result{padding:8px 10px;border-radius:8px;background:#2d3a2b;border:1px solid #4c7a47;font-weight:700}
+.onl .invite input{flex:1;min-width:0}
+button.danger{background:#a33;border-color:#c55;color:#fff}
+.online{margin-top:30px;padding:18px;border:1px dashed #4a4236;border-radius:14px}
+.online h2{margin:0 0 6px;font-size:20px}.online p{margin:0 0 12px;color:#cfc7b8;font-size:14px}
+a.btn{display:inline-block;padding:10px 16px;border-radius:10px;background:#3a342b;color:#f1e9d8;text-decoration:none;font-weight:600;border:1px solid #5a5040}
+a.btn:hover{background:#4a4236}
+.waitbar{position:sticky;top:0;z-index:20;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#4a3b18;border-bottom:1px solid #c9a45c;font-size:14px}
+.waitbar span{flex:1 1 200px}
