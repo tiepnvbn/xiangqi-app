@@ -69,3 +69,5 @@ a.btn{display:inline-block;padding:10px 16px;border-radius:10px;background:#3a34
 a.btn:hover{background:#4a4236}
 .waitbar{position:sticky;top:0;z-index:20;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:#4a3b18;border-bottom:1px solid #c9a45c;font-size:14px}
 .waitbar span{flex:1 1 200px}
+.onlsetup{display:flex;flex-direction:column;gap:8px;padding:10px;margin:8px 0;border:1px dashed #5a4f3c;border-radius:10px;max-width:560px}
+.onlsetup label.note{display:block}

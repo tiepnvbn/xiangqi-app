@@ -5,6 +5,7 @@ import {notes,gameText} from './notation.js';
 import {makeHost} from './engineHost.js';
 import {newGame,legalUp,pseudoUp,applyUp,inCheckUp,checkersUp,kingSq,outcomeUp,unseen,FULL} from './jieqi.js';
 import TPL from './templates.json';
+import {OnlineSetup} from './NewRoom.jsx';
 const TP=decodeTemplates(TPL);
 const GR={r:'車',n:'馬',b:'相',a:'仕',k:'帥',c:'炮',p:'兵'},GB={r:'車',n:'馬',b:'象',a:'士',k:'將',c:'砲',p:'卒'};
 const glyph=p=>(red(p)?GR:GB)[p.toLowerCase()];
@@ -26,6 +27,7 @@ function UpInfo({b,hid}){
     return <div key={side} className="note"><b>{side==='w'?'Red':'Black'}</b> · face-down pieces left: {Object.values(un).reduce((a,x)=>a+x,0)}{face?` (${face})`:''}{lost.length?` · captured: ${lost.map(k=>glyph(side==='w'?k:k.toLowerCase())).join(' ')}`:''}</div>};
   return <div className="fixbox"><div className="note">Every piece except the generals starts face-down (shown as ?). A face-down piece moves like the piece that normally starts on that point, then turns over and moves as what it really is. Nobody knows what a face-down piece is until it moves or is captured.</div>{row('w')}{row('b')}</div>}
 export default function App({game='std',onHome,online:onl}){
+  const [showOn,setShowOn]=useState(false);
   const [g0]=useState(()=>game==='up'?newGame():null);
   const [b,setB]=useState(()=>g0?g0.b:parse(START).b),[turn,setTurn]=useState('w'),[hist,setHist]=useState([]),[hid,setHid]=useState(()=>g0?g0.hid:NO_HID);
   const variant=game;
@@ -150,7 +152,8 @@ export default function App({game='std',onHome,online:onl}){
       {onHome&&<div className="row"><button onClick={onHome}>← All games</button></div>}<h2 style={{margin:0}}>{up?'Cờ Úp · Hidden Xiangqi':'Cờ Tướng · Xiangqi'}</h2><div className="msg">{status}</div>{onl&&onl.bar}{sv&&<div className="note">Reviewing move {view} of {n}. Arrow keys ◀ ▶ step through the game.</div>}{dchk&&(sv||!noMoves)&&<div className="warn">⚠ {dWho} general is in check!{!sv&&(vs==='two'||turn===human)?' Capture the attacker, block, or move the general.':''}</div>}{!online&&<div className="note">Offline: playing and photo scanning on this device still work; only the AI fallback needs a connection.</div>}{note&&<div className="note">{note}</div>}<div className="msg">{msg}</div>
       {!up&&!onl&&<div className="row"><button className={mode==='play'?'on':''} onClick={play}>{vs==='ai'?'Play vs engine':'Play'}</button>
         <button className={mode==='edit'?'on':''} onClick={()=>{setView(null);setMode('edit')}}>Set up position</button></div>}
-      {!onl&&<div className="row"><button className={vs==='ai'?'on':''} onClick={()=>setVs('ai')}>vs Engine</button><button className={vs==='two'?'on':''} onClick={()=>setVs('two')}>2 players (same screen)</button>{!up&&<button onClick={()=>{location.hash='#/new/xiangqi'}}>Play online</button>}</div>}
+      {!onl&&<div className="row"><button className={vs==='ai'&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('ai')}}>vs Engine</button><button className={vs==='two'&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('two')}}>2 players (same screen)</button>{!up&&<button className={showOn?'on':''} onClick={()=>setShowOn(true)}>Online</button>}</div>}
+      {!onl&&!up&&showOn&&<OnlineSetup game="xiangqi" onGo={(id,g)=>{location.hash='#/room/'+(g||'x')+'/'+id}}/>}
       {vs==='ai'&&<div className="row"><select value={lv} onChange={e=>setLv(+e.target.value)}>{LEVELS.map((l,i)=><option key={i} value={i}>{l}</option>)}</select>
         <select value={human} onChange={e=>setHuman(e.target.value)}><option value="w">You: Red</option><option value="b">You: Black</option></select></div>}
       <div className="row">{!onl&&<button onClick={undo}>Undo</button>}<button onClick={()=>setFlip(f=>!f)}>Flip board</button>{!onl&&<button onClick={()=>startVariant(variant)}>New game</button>}</div>

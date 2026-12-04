@@ -1,12 +1,14 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {winAt,newBoard,playerAt,SIZES} from './caro.js';
 import {CARO_LEVELS} from './caroAI.js';
+import {OnlineSetup} from './NewRoom.jsx';
 import {makeHost} from './engineHost.js';
 const CS=32;
 const ld=(k,d)=>{try{const v=localStorage.getItem('caro_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem('caro_'+k,JSON.stringify(v))}catch(e){}};
 export default function CaroGame({onHome,online}){
   const [N,setN]=useState(()=>online?(SIZES.includes(online.config.n)?online.config.n:15):SIZES.includes(ld('N',15))?ld('N',15):15),[rule,setRule]=useState(()=>online?(online.config.rule==='vn'?'vn':'free'):ld('rule','free')),[vsRaw,setVs]=useState(()=>ld('vs','ai')),[lv,setLv]=useState(()=>Math.min(CARO_LEVELS.length-1,Math.max(0,ld('lv',2)))),[human,setHuman]=useState(1);
+  const [showOn,setShowOn]=useState(false);
   const [moves,setMoves]=useState([]),[busy,setBusy]=useState(false),[hover,setHover]=useState(null),[note,setNote]=useState('');
   const vs=online?'two':vsRaw;
   const wk=useRef(),job=useRef(0);
@@ -55,7 +57,8 @@ export default function CaroGame({onHome,online}){
       <h2 style={{margin:0}}>Cờ Caro · Gomoku</h2><div className="msg">{status}</div>
       {online&&online.bar}{note&&<div className="note">{note}</div>}
       <div className="note" style={{color:'#bbb'}}>Move {moves.length}{last?` · last: ${String.fromCharCode(97+last.i%N)}${N-((last.i/N)|0)} by ${name(last.p)}`:''}</div>
-      {!online&&<div className="row"><button className={ai?'on':''} onClick={()=>set('vs',setVs,'ai')}>vs AI</button><button className={!ai?'on':''} onClick={()=>set('vs',setVs,'two')}>2 players</button><button onClick={()=>{location.hash='#/new/caro'}}>Play online</button></div>}
+      {!online&&<div className="row"><button className={ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);set('vs',setVs,'ai')}}>vs AI</button><button className={!ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);set('vs',setVs,'two')}}>2 players</button><button className={showOn?'on':''} onClick={()=>setShowOn(true)}>Online</button></div>}
+      {!online&&showOn&&<OnlineSetup game="caro" onGo={(id,g)=>{location.hash='#/room/'+(g||'x')+'/'+id}}/>}
       {ai&&<div className="row"><select value={lv} onChange={e=>set('lv',setLv,+e.target.value)}>{CARO_LEVELS.map((l,i)=><option key={i} value={i}>{l.name}</option>)}</select>
         <select value={human} onChange={e=>{setHuman(+e.target.value);reset()}}><option value={1}>You: X (first)</option><option value={2}>You: O (second)</option></select></div>}
       {!online&&<>

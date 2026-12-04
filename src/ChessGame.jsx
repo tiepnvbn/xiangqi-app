@@ -1,5 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Chess} from 'chess.js';
+import {OnlineSetup} from './NewRoom.jsx';
 import {Stockfish,CHESS_LEVELS} from './stockfishClient.js';
 const GLYPH={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 const FILES='abcdefgh',START_FEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -8,7 +9,7 @@ const sv=(k,v)=>{try{localStorage.setItem('chess_'+k,JSON.stringify(v))}catch(e)
 const sqXY=(sq,fl)=>{const c=FILES.indexOf(sq[0]),r=8-+sq[1];return[(fl?7-c:c)*50+25,(fl?7-r:r)*50+25]};
 export default function ChessGame({onHome,online}){
   const [startFen,setStartFen]=useState(START_FEN),[hist,setHist]=useState([]);        // hist = list of SAN strings played from startFen
-  const [vsRaw,setVs]=useState(()=>ld('vs','ai')),[lv,setLv]=useState(()=>Math.min(CHESS_LEVELS.length-1,Math.max(0,ld('lv',2)))),[human,setHuman]=useState('w'),[flip,setFlip]=useState(false);
+  const [showOn,setShowOn]=useState(false),[vsRaw,setVs]=useState(()=>ld('vs','ai')),[lv,setLv]=useState(()=>Math.min(CHESS_LEVELS.length-1,Math.max(0,ld('lv',2)))),[human,setHuman]=useState('w'),[flip,setFlip]=useState(false);
   const [sel,setSel]=useState(null),[promo,setPromo]=useState(null),[view,setView]=useState(null),[busy,setBusy]=useState(false),[note,setNote]=useState(''),[msg,setMsg]=useState(''),[fenIn,setFenIn]=useState(''),[engine,setEngine]=useState('idle');
   const vs=online?'two':vsRaw;
   const sf=useRef(null),histRef=useRef(null);
@@ -92,7 +93,8 @@ export default function ChessGame({onHome,online}){
       {inChk&&!game.isCheckmate()&&<div className="warn">⚠ {name(shown.turn())} king is in check!</div>}
       {note&&<div className="note">{note}</div>}{msg&&<div className="msg">{msg}</div>}
       {startFen===START_FEN&&<div className="note" style={{color:'#bbb'}}>Captured by Black: {lost('w')||'–'} · by White: {lost('b')||'–'}</div>}
-      {!online&&<div className="row"><button className={ai?'on':''} onClick={()=>{setVs('ai');sv('vs','ai');reset(startFen)}}>vs Engine</button><button className={!ai?'on':''} onClick={()=>{setVs('two');sv('vs','two');reset(startFen)}}>2 players</button><button onClick={()=>{location.hash='#/new/chess'}}>Play online</button></div>}
+      {!online&&<div className="row"><button className={ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('ai');sv('vs','ai');reset(startFen)}}>vs Engine</button><button className={!ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('two');sv('vs','two');reset(startFen)}}>2 players</button><button className={showOn?'on':''} onClick={()=>setShowOn(true)}>Online</button></div>}
+      {!online&&showOn&&<OnlineSetup game="chess" onGo={(id,g)=>{location.hash='#/room/'+(g||'x')+'/'+id}}/>}
       {ai&&<div className="row"><select value={lv} onChange={e=>{setLv(+e.target.value);sv('lv',+e.target.value)}}>{CHESS_LEVELS.map((l,i)=><option key={i} value={i}>{l.name}</option>)}</select>
         <select value={human} onChange={e=>{setHuman(e.target.value);reset(startFen)}}><option value="w">You: White</option><option value="b">You: Black</option></select></div>}
       <div className="row">{!online&&<button onClick={undo} disabled={!n}>Undo</button>}<button onClick={()=>setFlip(f=>!f)}>Flip board</button>{!online&&<button onClick={()=>reset()}>New game</button>}</div>
