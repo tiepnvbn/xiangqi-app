@@ -45,7 +45,7 @@ Rules:
 - FR-03b Owner controls: Allow/Mute per guest, room setting Off / Ask me / On (default Off), mute/unmute the invited player, delete a message, kick a guest.
 - FR-04 Realtime delivery < 1s using the existing Supabase Realtime path; polling fallback like rooms.
 - FR-05 Chat can be turned off per room (creator toggle) and per user (local mute). A "chat off" default for rooms created with the "No chat" option.
-- FR-06 Basic profanity/link filter (word list per language vi/en/zh; block URLs from non-friends); filtered text replaced by `***` or rejected.
+- FR-06 Basic profanity/link filter, **word lists for Vietnamese, English and Chinese (owner decision 2026-12-04)**. Normalise text before matching (lower-case, strip accents/diacritics for vi, remove spaces/punctuation between letters, map common digit/symbol substitutions, full-width to half-width and simplified/traditional variants for zh). Block URLs and contact info from guests. Filtered text is replaced by `***` or rejected with a message. Lists live in a versioned file so they can be updated without a code change; the owner's mute/kick controls and the report button remain the main defence because no filter catches everything.
 - FR-07 Report button creates a record (`reports`), visible to the owner; threshold hides a comment automatically (comments feed).
 - FR-08 Retention (owner decision 2026-12-04): the room owner can set how long chat history is kept (e.g. 1 / 3 / 7 / 30 days); **default when not configured: delete after 3 days**. A scheduled cleanup removes expired messages (`rooms.chat_keep_days int default 3`). Position comments are kept until removed.
 - FR-09 i18n: UI strings via `t()`; preset phrases are keys, so each viewer sees them in their own language.
@@ -91,5 +91,5 @@ reports(id, target_type, target_id, reason, client_id, created_at)
 1. Should strangers be able to chat (public rooms/matchmaking) or only people who share a link? (Recommendation: link-only for now.)
 2. Can spectators write? **Decided: guests are muted by default; the owner can allow or mute each one; the invited player is auto-allowed.** **Decided: the room-wide *Guests can chat* setting defaults to Off** (guests read-only until the owner allows them or switches the room to Ask me / On).
 3. Require sign-in for public comments? (Recommendation: yes before launching the feed.)
-4. Who moderates, and what languages must the word filter cover? (vi, en, zh at least.)
+4. Word filter languages: **Decided: Vietnamese, English and Chinese.** Still open: who moderates public comments (the project owner at first?).
 5. Chat history: **Decided: owner-configurable retention, default delete after 3 days.**
