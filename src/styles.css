@@ -73,3 +73,12 @@ a.btn:hover{background:#4a4236}
 .onlsetup label.note{display:block}
 .langsw{position:fixed;bottom:8px;right:8px;z-index:30;display:flex;gap:4px;background:#1f1b16cc;padding:3px;border-radius:8px}
 .langsw button{padding:4px 8px;font-size:12px;min-width:0}
+.chat{margin:8px 0}
+.chat .badge{background:#c0392b;color:#fff;border-radius:10px;padding:0 6px;margin-left:6px;font-size:12px}
+.chatbox{border:1px solid #3a342b;border-radius:10px;padding:8px;margin-top:6px;display:flex;flex-direction:column;gap:6px}
+.chatbox .msgs{max-height:170px;overflow:auto;display:flex;flex-direction:column;gap:3px;font-size:14px}
+.chatbox .msg1.me{text-align:right}.chatbox .msg1 b.s0{color:#e57373}.chatbox .msg1 b.s1{color:#90caf9}.chatbox .msg1 b.s-1{color:#bbb}
+.chatbox .x{padding:0 5px;margin-left:6px;min-width:0;font-size:11px;opacity:.6}
+.chatbox .presets{display:flex;flex-wrap:wrap;gap:4px}.chatbox .presets button{padding:4px 8px;font-size:13px}
+.chatbox .owner{border-top:1px dashed #5a4f3c;padding-top:6px;display:flex;flex-direction:column;gap:4px}
+.chatbox .g button{padding:3px 8px;font-size:12px}.chatbox .req{color:#f5c542}

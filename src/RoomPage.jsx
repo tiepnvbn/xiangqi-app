@@ -25,7 +25,7 @@ export default function RoomPage({id,onHome,onGo}){
   const {room,seat}=r,labels=LABELS[room.game];
   const online={seat,spectator:seat<0,moves:room.moves,ply:room.ply,result:room.result,config:room.config,canMove:r.canMove,both:r.both,
     send:r.actions.send,report:r.actions.report,
-    bar:<OnlineBar room={room} seat={seat} presence={r.presence} actions={r.actions} now={r.now} both={r.both} labels={labels} onGo={onGo}/>};
+    bar:<OnlineBar room={room} seat={seat} presence={r.presence} actions={r.actions} now={r.now} getToken={r.token} applyRoom={r.applyRoom} both={r.both} labels={labels} onGo={onGo}/>};
   const props={key:id,online,onHome};
   const g=room.game==='chess'?<ChessGame {...props}/>:room.game==='caro'?<CaroGame {...props}/>:<App {...props} game="std"/>;
   return <>{!r.both&&room.result===null&&seat>=0&&<WaitBar room={room}/>}{g}</>}

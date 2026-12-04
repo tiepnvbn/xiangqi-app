@@ -12,12 +12,15 @@ const E=m=>{throw new Error(m)};
 function put(d,id,room){room.updated_at=new Date().toISOString();d[id].room=room;save(d);bc&&bc.postMessage({t:'room',id,room});return room}
 function get(d,id){return d[id]||E('no_room')}
 const noWait=r=>r.seated[0]&&r.seated[1];
+const PRESETS=['good_game','nice_move','oops','thinking','rematch','thanks','hello','gg_wp','e_thumb','e_wow','e_sweat','e_pray'];
+const h32=s=>{let o='';for(let k=0;k<4;k++){let h=2166136261+k*7919;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}o+=(h>>>0).toString(16).padStart(8,'0')}return o};
+const own=(x,t)=>{if(seatOf(x,t)!==x.room.owner_seat)E('not_owner')};
 export const mockTransport={
   name:'mock',
   async createRoom({game,config,baseMs,seat,name}){const d=load();let id;do id=rid();while(d[id]);const s=seat===0||seat===1?seat:(Math.random()<.5?0:1),t=tok();
     if(!['xiangqi','chess','caro'].includes(game))E('bad_game');if(baseMs<0||baseMs>10800000)E('bad_clock');
-    const room={id,game,config:config||{},moves:[],ply:0,players:s===0?[nameOf(name),null]:[null,nameOf(name)],seated:s===0?[true,false]:[false,true],result:null,reason:null,base_ms:baseMs||0,time_left:[baseMs||0,baseMs||0],last_move_at:null,draw_offer:-1,rematch:null,created_at:new Date().toISOString()};
-    d[id]={room,tokens:s===0?[t,null]:[null,t]};put(d,id,room);return{room,seat:s,token:t}},
+    const room={id,game,config:config||{},moves:[],ply:0,players:s===0?[nameOf(name),null]:[null,nameOf(name)],seated:s===0?[true,false]:[false,true],result:null,reason:null,base_ms:baseMs||0,time_left:[baseMs||0,baseMs||0],last_move_at:null,draw_offer:-1,rematch:null,created_at:new Date().toISOString(),owner_seat:s,guest_chat:'off',chat_keep_days:3,chat_muted:[false,false]};
+    d[id]={room,tokens:s===0?[t,null]:[null,t],messages:[],grants:{},nextMsg:1};put(d,id,room);return{room,seat:s,token:t}},
   async joinRoom({id,token,name}){const d=load(),x=get(d,id),r={...x.room};let seat=-1,t=null;
     const mine=seatOf(x,token);if(mine!==null){seat=mine;t=token}else if(!r.seated[0])seat=0;else if(!r.seated[1])seat=1;
     if(seat>=0&&!t){t=tok();x.tokens[seat]=t;r.seated=[...r.seated];r.seated[seat]=true;r.players=[...r.players];r.players[seat]=nameOf(name);put(d,id,r)}
@@ -39,6 +42,28 @@ export const mockTransport={
     if(Date.now()-Date.parse(r.last_move_at)>=r.time_left[m]){r.result=String(1-m);r.reason='timeout';r.time_left=[...r.time_left];r.time_left[m]=0;return put(d,id,r)}}return r},
   async setRematch({id,token,newId}){const d=load(),x=get(d,id),r={...x.room};if(!/^[0-9a-f]{8}$/.test(newId||''))E('bad_room');if(seatOf(x,token)===null)E('not_seated');if(r.result===null)E('game_not_over');
     if(r.rematch===null){r.rematch=newId;return put(d,id,r)}return r},
+  // ---- chat: same rules as the SQL functions
+  async sendMessage({id,token,cid,name,kind,body}){const d=load(),x=get(d,id),r=x.room;x.messages=x.messages||[];x.grants=x.grants||{};
+    if(kind!=='preset'||!PRESETS.includes(body))E('bad_message');let seat=seatOf(x,token),gid=null,nm=nameOf(name);
+    if(seat!==null){if(r.chat_muted[seat])E('muted')}
+    else{if(!cid||cid.length<16||cid.length>80)E('not_allowed');gid=h32(cid);const g=x.grants[gid];if(g&&(g.role==='muted'||g.role==='banned'))E('muted');if(!(g&&g.role==='allowed')&&r.guest_chat!=='on')E('not_allowed');seat=-1}
+    const last=x.messages.filter(m=>m.seat===seat&&m.guest_id===gid).pop();if(last&&Date.now()-Date.parse(last.created_at)<1000)E('rate_limited');
+    if(x.messages.length>=300)E('room_full');
+    const m={id:x.nextMsg++,room_id:id,seat,guest_id:gid,name:nm,kind,body,created_at:new Date().toISOString()};x.messages.push(m);save(d);bc&&bc.postMessage({t:'chat',id});return m},
+  async chatStatus({id,token,cid}){const d=load(),x=get(d,id),r=x.room,seat=seatOf(x,token);
+    if(seat!==null)return{role:seat===r.owner_seat?'owner':'player',seat,can_write:!(r.chat_muted[seat]&&seat!==r.owner_seat),guest_id:null,grant:null};
+    const gid=cid&&cid.length>=16?h32(cid):null,g=(x.grants||{})[gid];
+    return{role:'guest',seat:-1,can_write:!!((g&&g.role==='allowed')||(r.guest_chat==='on'&&!(g&&['muted','banned'].includes(g.role)))),guest_id:gid,grant:g?g.role:null}},
+  async setGuestChat({id,token,mode}){const d=load(),x=get(d,id),r={...x.room};own(x,token);if(!['off','ask','on'].includes(mode))E('bad_mode');r.guest_chat=mode;put(d,id,r);bc&&bc.postMessage({t:'chat',id});return r},
+  async setChatKeep({id,token,days}){const d=load(),x=get(d,id),r={...x.room};own(x,token);if(!(days>=1&&days<=30))E('bad_days');r.chat_keep_days=days;return put(d,id,r)},
+  async grantGuest({id,token,guest,name,role}){const d=load(),x=get(d,id);own(x,token);if(!['allowed','muted','banned'].includes(role)||!guest||guest.length!==32)E('bad_grant');x.grants=x.grants||{};x.grants[guest]={room_id:id,guest_id:guest,name:nameOf(name),role,updated_at:new Date().toISOString()};save(d);bc&&bc.postMessage({t:'chat',id});return{ok:true}},
+  async muteSeat({id,token,seat,muted}){const d=load(),x=get(d,id),r={...x.room};own(x,token);if(![0,1].includes(seat)||seat===r.owner_seat)E('bad_seat');r.chat_muted=[...r.chat_muted];r.chat_muted[seat]=!!muted;put(d,id,r);bc&&bc.postMessage({t:'chat',id});return r},
+  async requestChat({id,cid,name}){const d=load(),x=get(d,id);if(!cid||cid.length<16||cid.length>80)E('not_allowed');const gid=h32(cid);x.grants=x.grants||{};const g=x.grants[gid];if(g&&['muted','banned'].includes(g.role))E('muted');
+    if(!g){x.grants[gid]={room_id:id,guest_id:gid,name:nameOf(name),role:'requested',updated_at:new Date().toISOString()};save(d);bc&&bc.postMessage({t:'chat',id})}return{ok:true,guest_id:gid}},
+  async deleteMessage({id,token,msg}){const d=load(),x=get(d,id);own(x,token);x.messages=(x.messages||[]).filter(m=>m.id!==msg);save(d);bc&&bc.postMessage({t:'chat',id});return{ok:true}},
+  async getMessages(id){const d=load();return d[id]?(d[id].messages||[]):[]},
+  async getGrants(id){const d=load();return d[id]?Object.values(d[id].grants||{}):[]},
+  subscribeChat(id,onChange){const h=e=>{if(e.data.id===id&&e.data.t==='chat')onChange()};bc&&bc.addEventListener('message',h);return()=>bc&&bc.removeEventListener('message',h)},
   async serverNow(){return Date.now()},
   subscribe(id,{onRoom,onPresence,me}){const peers=new Map();let last='';
     const announce=()=>bc&&bc.postMessage({t:'here',id,key:me.key,seat:me.seat,name:me.name,at:Date.now()});

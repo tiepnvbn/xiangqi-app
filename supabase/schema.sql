@@ -27,6 +27,36 @@ create table if not exists public.room_secrets (
   room_id text primary key references public.rooms(id) on delete cascade,
   tokens  text[] not null default array[null,null]::text[]
 );
+-- Chat settings (added later; safe on existing databases)
+alter table public.rooms add column if not exists owner_seat int not null default 0;
+alter table public.rooms add column if not exists guest_chat text not null default 'off' check (guest_chat in ('off','ask','on'));
+alter table public.rooms add column if not exists chat_keep_days int not null default 3 check (chat_keep_days between 1 and 30);
+alter table public.rooms add column if not exists chat_muted boolean[] not null default '{false,false}';
+create table if not exists public.room_chat_grants (
+  room_id text not null references public.rooms(id) on delete cascade,
+  guest_id text not null,                     -- md5 of the guest's secret browser id (the secret itself is never stored)
+  name text not null default 'Guest',
+  role text not null check (role in ('allowed','muted','requested','banned')),
+  updated_at timestamptz not null default now(),
+  primary key (room_id, guest_id)
+);
+create table if not exists public.room_messages (
+  id bigint generated always as identity primary key,
+  room_id text not null references public.rooms(id) on delete cascade,
+  seat smallint not null,                     -- 0/1 = player seat, -1 = guest
+  guest_id text,
+  name text not null,
+  kind text not null check (kind in ('preset')),
+  body text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists room_messages_room_idx on public.room_messages(room_id, id);
+alter table public.room_chat_grants enable row level security;
+alter table public.room_messages enable row level security;
+drop policy if exists "grants are readable" on public.room_chat_grants;
+create policy "grants are readable" on public.room_chat_grants for select using (true);
+drop policy if exists "messages are readable" on public.room_messages;
+create policy "messages are readable" on public.room_messages for select using (true);
 alter table public.rooms enable row level security;
 alter table public.room_secrets enable row level security;
 drop policy if exists "rooms are readable" on public.rooms;
@@ -55,10 +85,10 @@ begin
     exit when not exists (select 1 from rooms where id = rid);
   end loop;
   tok := replace(gen_random_uuid()::text,'-','') || replace(gen_random_uuid()::text,'-','');
-  insert into rooms(id, game, config, base_ms, time_left, players, seated)
+  insert into rooms(id, game, config, base_ms, time_left, players, seated, owner_seat)
   values (rid, p_game, coalesce(p_config,'{}'::jsonb), p_base_ms, jsonb_build_array(p_base_ms, p_base_ms),
           case when s = 0 then jsonb_build_array(nm, null) else jsonb_build_array(null, nm) end,
-          case when s = 0 then array[true,false] else array[false,true] end)
+          case when s = 0 then array[true,false] else array[false,true] end, s)
   returning * into r;
   insert into room_secrets(room_id, tokens) values (rid, case when s = 0 then array[tok,null] else array[null,tok] end);
   return jsonb_build_object('room', to_jsonb(r), 'seat', s, 'token', tok);
@@ -214,6 +244,136 @@ begin
   return to_jsonb(r);
 end $$;
 
+
+-- ===== Chat (quick reactions now; free text later). Roles: owner (creator) and invited player always may write unless the owner mutes them;
+-- guests (spectators) are read-only unless the owner allows them (per guest, or rooms.guest_chat = 'on'). Enforced here, not in the browser.
+create or replace function public._chat_ok_preset(p text) returns boolean language sql immutable as $$
+  select p in ('good_game','nice_move','oops','thinking','rematch','thanks','hello','gg_wp','e_thumb','e_wow','e_sweat','e_pray') $$;
+
+create or replace function public.send_room_message(p_id text, p_token text, p_cid text, p_name text, p_kind text, p_body text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r rooms; v_seat int; gid text; g room_chat_grants; nm text; last timestamptz; m room_messages;
+begin
+  select * into r from rooms where id = p_id; if not found then raise exception 'no_room'; end if;
+  if p_kind <> 'preset' or not _chat_ok_preset(p_body) then raise exception 'bad_message'; end if;
+  v_seat := _seat_of(p_id, p_token);
+  nm := left(coalesce(nullif(trim(p_name),''),'Guest'),24);
+  if v_seat is not null then
+    if r.chat_muted[v_seat+1] then raise exception 'muted'; end if;
+    select max(created_at) into last from room_messages where room_id = p_id and room_messages.seat = v_seat;
+  else
+    if p_cid is null or length(p_cid) < 16 or length(p_cid) > 80 then raise exception 'not_allowed'; end if;
+    gid := md5(p_cid);
+    select * into g from room_chat_grants where room_id = p_id and guest_id = gid;
+    if found and g.role in ('muted','banned') then raise exception 'muted'; end if;
+    if not (found and g.role = 'allowed') and r.guest_chat <> 'on' then raise exception 'not_allowed'; end if;
+    select max(created_at) into last from room_messages where room_id = p_id and guest_id = gid;
+    v_seat := -1;
+  end if;
+  if last is not null and clock_timestamp() - last < interval '1 second' then raise exception 'rate_limited'; end if;
+  if (select count(*) from room_messages where room_id = p_id) >= 300 then raise exception 'room_full'; end if;
+  insert into room_messages(room_id, seat, guest_id, name, kind, body) values (p_id, v_seat, gid, nm, p_kind, p_body) returning * into m;
+  return to_jsonb(m);
+end $$;
+
+-- What may this browser do in this room? (guests pass their secret browser id; the server hashes it)
+create or replace function public.chat_status(p_id text, p_token text, p_cid text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare r rooms; seat int; gid text; g room_chat_grants; can boolean; role text;
+begin
+  select * into r from rooms where id = p_id; if not found then raise exception 'no_room'; end if;
+  seat := _seat_of(p_id, p_token);
+  if seat is not null then
+    role := case when seat = r.owner_seat then 'owner' else 'player' end;
+    can := not (r.chat_muted[seat+1] and seat <> r.owner_seat);
+    return jsonb_build_object('role',role,'seat',seat,'can_write',can,'guest_id',null,'grant',null);
+  end if;
+  gid := case when p_cid is null or length(p_cid) < 16 then null else md5(p_cid) end;
+  select * into g from room_chat_grants where room_id = p_id and guest_id = gid;
+  can := (found and g.role = 'allowed') or (r.guest_chat = 'on' and not (found and g.role in ('muted','banned')));
+  return jsonb_build_object('role','guest','seat',-1,'can_write',coalesce(can,false),'guest_id',gid,'grant',case when found then g.role else null end);
+end $$;
+
+create or replace function public._owner_check(p_id text, p_token text) returns rooms
+language plpgsql stable security definer set search_path = public as $$
+declare r rooms; seat int;
+begin
+  select * into r from rooms where id = p_id; if not found then raise exception 'no_room'; end if;
+  seat := _seat_of(p_id, p_token);
+  if seat is null or seat <> r.owner_seat then raise exception 'not_owner'; end if;
+  return r;
+end $$;
+
+create or replace function public.set_guest_chat(p_id text, p_token text, p_mode text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r rooms;
+begin
+  perform _owner_check(p_id, p_token);
+  if p_mode not in ('off','ask','on') then raise exception 'bad_mode'; end if;
+  update rooms set guest_chat = p_mode, updated_at = now() where id = p_id returning * into r;
+  return to_jsonb(r);
+end $$;
+
+create or replace function public.set_chat_keep(p_id text, p_token text, p_days int) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r rooms;
+begin
+  perform _owner_check(p_id, p_token);
+  if p_days is null or p_days < 1 or p_days > 30 then raise exception 'bad_days'; end if;
+  update rooms set chat_keep_days = p_days, updated_at = now() where id = p_id returning * into r;
+  return to_jsonb(r);
+end $$;
+
+create or replace function public.grant_guest(p_id text, p_token text, p_guest text, p_name text, p_role text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _owner_check(p_id, p_token);
+  if p_role not in ('allowed','muted','banned') or p_guest is null or length(p_guest) <> 32 then raise exception 'bad_grant'; end if;
+  insert into room_chat_grants(room_id, guest_id, name, role) values (p_id, p_guest, left(coalesce(nullif(trim(p_name),''),'Guest'),24), p_role)
+  on conflict (room_id, guest_id) do update set role = excluded.role, updated_at = now();
+  return jsonb_build_object('ok', true);
+end $$;
+
+create or replace function public.mute_seat(p_id text, p_token text, p_seat int, p_muted boolean) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r rooms; m boolean[];
+begin
+  r := _owner_check(p_id, p_token);
+  if p_seat not in (0,1) or p_seat = r.owner_seat then raise exception 'bad_seat'; end if;
+  m := r.chat_muted; m[p_seat+1] := coalesce(p_muted,false);
+  update rooms set chat_muted = m, updated_at = now() where id = p_id returning * into r;
+  return to_jsonb(r);
+end $$;
+
+-- A guest asks to be allowed to chat. A guest the owner muted or banned cannot ask again.
+create or replace function public.request_chat(p_id text, p_cid text, p_name text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare gid text; g room_chat_grants;
+begin
+  if not exists (select 1 from rooms where id = p_id) then raise exception 'no_room'; end if;
+  if p_cid is null or length(p_cid) < 16 or length(p_cid) > 80 then raise exception 'not_allowed'; end if;
+  gid := md5(p_cid);
+  select * into g from room_chat_grants where room_id = p_id and guest_id = gid;
+  if found and g.role in ('muted','banned') then raise exception 'muted'; end if;
+  if not found then
+    insert into room_chat_grants(room_id, guest_id, name, role) values (p_id, gid, left(coalesce(nullif(trim(p_name),''),'Guest'),24), 'requested');
+  end if;
+  return jsonb_build_object('ok', true, 'guest_id', gid);
+end $$;
+
+create or replace function public.delete_message(p_id text, p_token text, p_msg bigint) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  perform _owner_check(p_id, p_token);
+  delete from room_messages where id = p_msg and room_id = p_id;
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Housekeeping: drop chat older than each room's own retention (default 3 days). Schedule with pg_cron, or run by hand.
+create or replace function public.cleanup_chat() returns int
+language sql security definer set search_path = public as $$
+  with d as (delete from room_messages m using rooms r where r.id = m.room_id and m.created_at < now() - make_interval(days => r.chat_keep_days) returning 1) select count(*)::int from d $$;
+
 -- Optional housekeeping: delete rooms untouched for a week (run by hand, or schedule it with pg_cron if you enable that extension).
 create or replace function public.cleanup_rooms() returns int
 language sql security definer set search_path = public as $$
@@ -228,10 +388,23 @@ begin
     execute 'revoke all on public.room_secrets from anon, authenticated';
     execute 'revoke all on function public._seat_of(text,text) from public, anon, authenticated';
     execute 'revoke all on function public.cleanup_rooms() from public, anon, authenticated';
+    execute 'revoke all on function public.cleanup_chat() from public, anon, authenticated';
+    execute 'revoke all on function public._owner_check(text,text) from public, anon, authenticated';
+    execute 'revoke all on public.room_messages, public.room_chat_grants from anon, authenticated';
+    execute 'grant select on public.room_messages, public.room_chat_grants to anon, authenticated';
+    execute 'grant execute on function public.send_room_message(text,text,text,text,text,text), public.chat_status(text,text,text), public.set_guest_chat(text,text,text), public.set_chat_keep(text,text,int), public.grant_guest(text,text,text,text,text), public.mute_seat(text,text,int,boolean), public.request_chat(text,text,text), public.delete_message(text,text,bigint) to anon, authenticated';
     execute 'grant execute on function public.server_now(), public.create_room(text,jsonb,int,int,text), public.join_room(text,text,text), public.make_move(text,text,int,text), public.set_result(text,text,text,text), public.resign(text,text), public.offer_draw(text,text), public.respond_draw(text,text,boolean), public.claim_timeout(text), public.set_rematch(text,text,text) to anon, authenticated';
   end if;
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
      and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'rooms') then
     execute 'alter publication supabase_realtime add table public.rooms';
+  end if;
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'room_messages') then
+      execute 'alter publication supabase_realtime add table public.room_messages';
+    end if;
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'room_chat_grants') then
+      execute 'alter publication supabase_realtime add table public.room_chat_grants';
+    end if;
   end if;
 end $$;

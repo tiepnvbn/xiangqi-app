@@ -16,6 +16,23 @@ export const supabaseTransport={
   respondDraw:({id,token,accept})=>rpc('respond_draw',{p_id:id,p_token:token,p_accept:accept}),
   claimTimeout:({id})=>rpc('claim_timeout',{p_id:id}),
   setRematch:({id,token,newId})=>rpc('set_rematch',{p_id:id,p_token:token,p_new:newId}),
+  // ---- chat (see supabase/schema.sql): reads are open, every write is a function that checks who you are
+  sendMessage:({id,token,cid,name,kind,body})=>rpc('send_room_message',{p_id:id,p_token:token||null,p_cid:cid||null,p_name:name,p_kind:kind,p_body:body}),
+  chatStatus:({id,token,cid})=>rpc('chat_status',{p_id:id,p_token:token||null,p_cid:cid||null}),
+  setGuestChat:({id,token,mode})=>rpc('set_guest_chat',{p_id:id,p_token:token,p_mode:mode}),
+  setChatKeep:({id,token,days})=>rpc('set_chat_keep',{p_id:id,p_token:token,p_days:days}),
+  grantGuest:({id,token,guest,name,role})=>rpc('grant_guest',{p_id:id,p_token:token,p_guest:guest,p_name:name,p_role:role}),
+  muteSeat:({id,token,seat,muted})=>rpc('mute_seat',{p_id:id,p_token:token,p_seat:seat,p_muted:muted}),
+  requestChat:({id,cid,name})=>rpc('request_chat',{p_id:id,p_cid:cid,p_name:name}),
+  deleteMessage:({id,token,msg})=>rpc('delete_message',{p_id:id,p_token:token,p_msg:msg}),
+  async getMessages(id){const c=await client();const {data,error}=await c.from('room_messages').select('*').eq('room_id',id).order('id',{ascending:true}).limit(300);if(error)fail(error);return data||[]},
+  async getGrants(id){const c=await client();const {data,error}=await c.from('room_chat_grants').select('*').eq('room_id',id);if(error)fail(error);return data||[]},
+  // onChange() whenever a message or a permission changes (the caller then re-reads); returns an unsubscribe function
+  subscribeChat(id,onChange){let ch=null,dead=false;
+    client().then(c=>{if(dead)return;ch=c.channel('chat:'+id)
+      .on('postgres_changes',{event:'*',schema:'public',table:'room_messages',filter:`room_id=eq.${id}`},()=>onChange())
+      .on('postgres_changes',{event:'*',schema:'public',table:'room_chat_grants',filter:`room_id=eq.${id}`},()=>onChange()).subscribe()}).catch(()=>{});
+    return()=>{dead=true;if(ch)client().then(c=>c.removeChannel(ch)).catch(()=>{})}},
   async serverNow(){return Date.parse(await rpc('server_now',{}))},
   // onRoom(row) on every change, onPresence(list of {seat,name}) when people come and go. Returns an unsubscribe function.
   subscribe(id,{onRoom,onPresence,me}){let ch=null,dead=false;

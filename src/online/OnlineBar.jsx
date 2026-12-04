@@ -1,10 +1,11 @@
 import {useEffect,useRef,useState} from 'react';
 import {t,useLang} from '../i18n.js';
+import ChatPanel from './ChatPanel.jsx';
 const fmt=ms=>{ms=Math.max(0,Math.ceil(ms/1000));const m=Math.floor(ms/60),s=ms%60;return m+':'+String(s).padStart(2,'0')};
 const REASON={checkmate:'checkmate',stalemate:'stalemate',timeout:'time ran out',resign:'resignation',agreement:'agreement',rule:'the rules of the game',repetition:'repetition',five:'five in a row',draw:'the rules of the game'};
 export const roomUrl=(game,id)=>{try{return location.origin+location.pathname+'#/room/'+game+'/'+id}catch(e){return''}};
 // Everything about the match that is not the board: players, clocks, invite link, resign / draw / rematch, result.
-export default function OnlineBar({room,seat,presence,actions,now,both,labels,onGo}){
+export default function OnlineBar({room,seat,presence,actions,now,getToken,applyRoom,both,labels,onGo}){
   const [tick,setTick]=useState(0),[confirm,setConfirm]=useState(false),[copied,setCopied]=useState(false),[busy,setBusy]=useState('');
   const claim=useRef(0);
   const live=room.result===null&&both,clocked=room.base_ms>0,running=live&&clocked&&room.ply>=2,mover=room.ply%2;
@@ -37,5 +38,6 @@ export default function OnlineBar({room,seat,presence,actions,now,both,labels,on
     {room.result!==null&&me>=0&&<div className="row">{room.rematch
       ?<button className="on" onClick={()=>onGo(room.rematch)}>{t('Join rematch')}</button>
       :<button disabled={!!busy} onClick={()=>run('m',async()=>onGo(await actions.rematch()))}>{t('Rematch (swap sides)')}</button>}</div>}
+    <ChatPanel room={room} getToken={getToken} applyRoom={applyRoom} labels={labels}/>
     <div className="note" style={{color:'#999'}}>{me<0?t('You are watching. '):''}{both&&me>=0&&!online(1-me)&&room.result===null?t('Opponent seems offline. '):''}{spectators>0?t(`👁 ${spectators} watching · `):''}<a href="#" onClick={e=>{e.preventDefault();copy()}} style={{color:'#9ab'}}>{copied?t('link copied'):t('copy invite link')}</a></div>
   </div>}

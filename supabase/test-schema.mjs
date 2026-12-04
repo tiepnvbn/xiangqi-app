@@ -88,5 +88,46 @@ ok('name is trimmed to 24 chars',(await call('create_room',['chess','{}',0,0,'n'
 ok('random seat when none asked',[0,1].includes((await call('create_room',['chess','{}',0,-1,'R'])).seat));
 // secrets table is separate and not part of rooms
 ok('room_secrets holds the tokens',(await q('select tokens from room_secrets where room_id=$1',[id]))[0].tokens.includes(a.token));
+
+// ===== chat =====
+const cidG='guest-secret-0123456789abcdef',cidH='other-secret-0123456789abcdef';
+ok('chat: owner (seat 0) can send a preset',(await call('send_room_message',[id,a.token,null,'Alice','preset','hello'])).body==='hello');
+await q(`update room_messages set created_at = now() - interval '5 seconds'`);
+ok('chat: invited player is auto-allowed',(await call('send_room_message',[id,b.token,null,'Bob','preset','good_game'])).seat===1);
+ok('chat: free text is refused (presets only for now)',(await err('send_room_message',[id,a.token,null,'Alice','text','hi']))==='bad_message');
+ok('chat: unknown preset refused',(await err('send_room_message',[id,a.token,null,'Alice','preset','<script>']))==='bad_message');
+ok('chat: rate limit (1 msg/s per sender)',(await err('send_room_message',[id,b.token,null,'Bob','preset','thanks']))==='rate_limited');
+ok('chat: guest is muted by default',(await err('send_room_message',[id,null,cidG,'Carol','preset','hello']))==='not_allowed');
+ok('chat: guest without a secret id is refused',(await err('send_room_message',[id,null,null,'X','preset','hello']))==='not_allowed');
+let st=await call('chat_status',[id,null,cidG]);ok('chat_status: guest cannot write, has an id',st.role==='guest'&&st.can_write===false&&st.guest_id.length===32);
+const gid=st.guest_id;
+ok('chat_status: owner / player',(await call('chat_status',[id,a.token,null])).role==='owner'&&(await call('chat_status',[id,b.token,null])).role==='player');
+ok('guest cannot change room chat settings',(await err('set_guest_chat',[id,null,'on']))==='not_owner');
+ok('invited player (not owner) cannot change settings',(await err('set_guest_chat',[id,b.token,'on']))==='not_owner');
+ok('guest asks to chat',(await call('request_chat',[id,cidG,'Carol'])).guest_id===gid&&(await q('select role from room_chat_grants where room_id=$1 and guest_id=$2',[id,gid]))[0].role==='requested');
+ok('a request alone does not allow writing',(await err('send_room_message',[id,null,cidG,'Carol','preset','hello']))==='not_allowed');
+ok('owner allows the guest',(await call('grant_guest',[id,a.token,gid,'Carol','allowed'])).ok===true);
+ok('allowed guest can write',(await call('send_room_message',[id,null,cidG,'Carol','preset','hello'])).seat===-1);
+ok('other guests still cannot',(await err('send_room_message',[id,null,cidH,'Dave','preset','hello']))==='not_allowed');
+await call('grant_guest',[id,a.token,gid,'Carol','muted']);
+ok('owner mutes the guest',(await err('send_room_message',[id,null,cidG,'Carol','preset','oops']))==='muted');
+ok('muted guest cannot ask again',(await err('request_chat',[id,cidG,'Carol']))==='muted');
+await call('set_guest_chat',[id,a.token,'on']);
+ok('room setting On lets other guests write',(await call('send_room_message',[id,null,cidH,'Dave','preset','hello'])).seat===-1);
+ok('...but a muted guest stays muted even when On',(await err('send_room_message',[id,null,cidG,'Carol','preset','oops']))==='muted');
+ok('bad room setting refused',(await err('set_guest_chat',[id,a.token,'maybe']))==='bad_mode');
+await call('set_guest_chat',[id,a.token,'off']);
+ok('owner can mute the invited player',(await call('mute_seat',[id,a.token,1,true])).chat_muted[1]===true&&(await err('send_room_message',[id,b.token,null,'Bob','preset','thanks']))==='muted');
+ok('the owner cannot be muted',(await err('mute_seat',[id,a.token,0,true]))==='bad_seat');
+ok('only the owner can mute',(await err('mute_seat',[id,b.token,0,true]))==='not_owner');
+await call('mute_seat',[id,a.token,1,false]);
+ok('retention default is 3 days; owner can set 1..30',(await q('select chat_keep_days from rooms where id=$1',[id]))[0].chat_keep_days===3&&(await call('set_chat_keep',[id,a.token,7])).chat_keep_days===7&&(await err('set_chat_keep',[id,a.token,99]))==='bad_days');
+await call('set_chat_keep',[id,a.token,3]);
+await q(`update room_messages set created_at = now() - interval '4 days' where id = (select min(id) from room_messages where room_id=$1)`,[id]);
+ok('cleanup_chat removes only messages older than the room retention',(await q('select public.cleanup_chat() as n'))[0].n===1);
+const mid=(await q('select min(id) as i from room_messages where room_id=$1',[id]))[0].i;
+ok('owner can delete a message; others cannot',(await err('delete_message',[id,b.token,mid]))==='not_owner'&&(await call('delete_message',[id,a.token,mid])).ok===true);
+ok('chat on an unknown room fails',(await err('send_room_message',['zzzzzzzz',a.token,null,'A','preset','hello']))==='no_room');
+
 ok('cleanup removes only stale rooms',await (async()=>{await q(`update rooms set updated_at = now() - interval '8 days' where id=$1`,[id]);const n=(await q('select public.cleanup_rooms() as n'))[0].n;return n===1})());
 console.log(bad?bad+' FAILED':'all SQL tests passed');process.exit(bad?1:0);

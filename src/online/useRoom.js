@@ -40,5 +40,5 @@ export function useRoom(id){
   const room=st.room,seat=st.seat;
   const both=!!room&&room.seated[0]&&room.seated[1];
   const canMove=!!room&&seat>=0&&both&&room.result===null&&seat===room.ply%2;
-  return{status:st.status,error:st.error,room,seat,presence,actions,both,canMove,now:()=>Date.now()+ref.current.offset};
+  return{status:st.status,error:st.error,room,seat,presence,actions,both,canMove,now:()=>Date.now()+ref.current.offset,token:()=>ref.current.token,applyRoom:accept};
 }
