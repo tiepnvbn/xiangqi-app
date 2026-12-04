@@ -94,6 +94,13 @@ const cidG='guest-secret-0123456789abcdef',cidH='other-secret-0123456789abcdef';
 ok('chat: owner (seat 0) can send a preset',(await call('send_room_message',[id,a.token,null,'Alice','preset','hello'])).body==='hello');
 await q(`update room_messages set created_at = now() - interval '5 seconds'`);
 ok('chat: invited player is auto-allowed',(await call('send_room_message',[id,b.token,null,'Bob','preset','good_game'])).seat===1);
+// legacy rooms (creator unknown): both seated players act as owners
+{const L=await call('create_room',['chess','{}',0,1,'Lena']);const Lb=await call('join_room',[L.room.id,null,'Leo']);
+ ok('chat: creator on seat 1 is the owner',(await call('chat_status',[L.room.id,L.token,null])).role==='owner'&&(await call('chat_status',[L.room.id,Lb.token,null])).role==='player');
+ await q('update rooms set owner_seat = null where id=$1',[L.room.id]);
+ ok('chat: legacy room -> both players are owners',(await call('chat_status',[L.room.id,L.token,null])).role==='owner'&&(await call('chat_status',[L.room.id,Lb.token,null])).role==='owner');
+ ok('chat: legacy room -> either player can change guest chat, a guest cannot',(await call('set_guest_chat',[L.room.id,Lb.token,'ask'])).guest_chat==='ask'&&(await err('set_guest_chat',[L.room.id,null,'on']))==='not_owner');
+ ok('chat: legacy room -> a player cannot mute themselves but can mute the other',(await err('mute_seat',[L.room.id,L.token,0,true]))===null&&(await err('mute_seat',[L.room.id,L.token,1,true]))==='bad_seat');}
 ok('chat: free text from a player works, trimmed and controls removed',(await call('send_room_message',[id,a.token,null,'Alice','text','  hi\nthere  '])).body==='hi there');
 await q(`update room_messages set created_at = now() - interval '5 seconds' where seat = 0`);
 ok('chat: empty / 201-char text refused',(await err('send_room_message',[id,a.token,null,'Alice','text','   ']))==='bad_message'&&(await err('send_room_message',[id,a.token,null,'Alice','text','x'.repeat(201)]))==='bad_message');

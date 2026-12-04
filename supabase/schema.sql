@@ -28,7 +28,14 @@ create table if not exists public.room_secrets (
   tokens  text[] not null default array[null,null]::text[]
 );
 -- Chat settings (added later; safe on existing databases)
-alter table public.rooms add column if not exists owner_seat int not null default 0;
+alter table public.rooms add column if not exists owner_seat int;      -- null = creator unknown (rooms made before chat): both players may moderate
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'rooms' and column_name = 'owner_seat' and is_nullable = 'NO') then
+    alter table public.rooms alter column owner_seat drop not null;
+    alter table public.rooms alter column owner_seat drop default;
+    update public.rooms set owner_seat = null;                            -- earlier version guessed seat 0 for everyone
+  end if;
+end $$;
 alter table public.rooms add column if not exists guest_chat text not null default 'off' check (guest_chat in ('off','ask','on'));
 alter table public.rooms add column if not exists chat_keep_days int not null default 3 check (chat_keep_days between 1 and 30);
 alter table public.rooms add column if not exists chat_muted boolean[] not null default '{false,false}';
@@ -294,8 +301,8 @@ begin
   select * into r from rooms where id = p_id; if not found then raise exception 'no_room'; end if;
   seat := _seat_of(p_id, p_token);
   if seat is not null then
-    role := case when seat = r.owner_seat then 'owner' else 'player' end;
-    can := not (r.chat_muted[seat+1] and seat <> r.owner_seat);
+    role := case when r.owner_seat is null or seat = r.owner_seat then 'owner' else 'player' end;
+    can := not (r.chat_muted[seat+1] and r.owner_seat is not null and seat <> r.owner_seat);
     return jsonb_build_object('role',role,'seat',seat,'can_write',can,'guest_id',null,'grant',null);
   end if;
   gid := case when p_cid is null or length(p_cid) < 16 then null else md5(p_cid) end;
@@ -310,7 +317,7 @@ declare r rooms; seat int;
 begin
   select * into r from rooms where id = p_id; if not found then raise exception 'no_room'; end if;
   seat := _seat_of(p_id, p_token);
-  if seat is null or seat <> r.owner_seat then raise exception 'not_owner'; end if;
+  if seat is null or (r.owner_seat is not null and seat <> r.owner_seat) then raise exception 'not_owner'; end if;
   return r;
 end $$;
 
@@ -346,10 +353,11 @@ end $$;
 
 create or replace function public.mute_seat(p_id text, p_token text, p_seat int, p_muted boolean) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare r rooms; m boolean[];
+declare r rooms; m boolean[]; me int;
 begin
   r := _owner_check(p_id, p_token);
-  if p_seat not in (0,1) or p_seat = r.owner_seat then raise exception 'bad_seat'; end if;
+  me := _seat_of(p_id, p_token);
+  if p_seat not in (0,1) or p_seat = me then raise exception 'bad_seat'; end if;
   m := r.chat_muted; m[p_seat+1] := coalesce(p_muted,false);
   update rooms set chat_muted = m, updated_at = now() where id = p_id returning * into r;
   return to_jsonb(r);
