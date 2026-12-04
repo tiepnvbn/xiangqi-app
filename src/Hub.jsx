@@ -36,7 +36,5 @@ export default function Hub(){
   return <main className="hub"><header><h1>Board Games</h1><p>Chọn một trò chơi · Pick a game. Everything runs on your device and works offline.</p></header>
     <div className="cards">{GAMES.map(g=>{const Icon=ICONS[g.id];return <a key={g.id} className="card" href={'#/'+g.id} style={{'--accent':g.color}}>
       <div className="ico"><Icon/></div><div className="ct"><h2>{g.title}</h2><div className="sub">{g.sub}</div><p>{g.desc}</p>
-      <div className="tags">{g.tags.map(t=><span key={t} className={t==='new'?'tag new':'tag'}>{t}</span>)}</div></div></a>})}</div><section className="online"><h2>Play a friend online</h2><p>No sign-up: create a room, send the link, play live with a clock. Spectators can watch.</p>
-      <div className="row">{[['xiangqi','Cờ tướng'],['chess','Cờ vua'],['caro','Cờ caro']].map(([g,t])=><a key={g} className="btn" href={'#/new/'+g}>{t}</a>)}</div>
-      <div className="note">Cờ úp online is not available yet (hidden pieces need a secure server).</div></section>
+      <div className="tags">{g.tags.map(t=><span key={t} className={t==='new'?'tag new':'tag'}>{t}</span>)}</div></div></a>})}</div>
     <footer className="ver">Build {__BUILD__}</footer></main>}
