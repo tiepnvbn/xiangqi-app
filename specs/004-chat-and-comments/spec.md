@@ -47,7 +47,7 @@ Rules:
 - FR-05 Chat can be turned off per room (creator toggle) and per user (local mute). A "chat off" default for rooms created with the "No chat" option.
 - FR-06 Basic profanity/link filter (word list per language vi/en/zh; block URLs from non-friends); filtered text replaced by `***` or rejected.
 - FR-07 Report button creates a record (`reports`), visible to the owner; threshold hides a comment automatically (comments feed).
-- FR-08 Retention: room messages deleted with the room (cleanup job); comments kept until removed.
+- FR-08 Retention (owner decision 2026-12-04): the room owner can set how long chat history is kept (e.g. 1 / 3 / 7 / 30 days); **default when not configured: delete after 3 days**. A scheduled cleanup removes expired messages (`rooms.chat_keep_days int default 3`). Position comments are kept until removed.
 - FR-09 i18n: UI strings via `t()`; preset phrases are keys, so each viewer sees them in their own language.
 - FR-10 Accessibility/mobile: collapsible chat drawer so it never covers the board on a phone; unread badge.
 
@@ -92,4 +92,4 @@ reports(id, target_type, target_id, reason, client_id, created_at)
 2. Can spectators write? **Decided: guests are muted by default; the owner can allow or mute each one; the invited player is auto-allowed.** **Decided: the room-wide *Guests can chat* setting defaults to Off** (guests read-only until the owner allows them or switches the room to Ask me / On).
 3. Require sign-in for public comments? (Recommendation: yes before launching the feed.)
 4. Who moderates, and what languages must the word filter cover? (vi, en, zh at least.)
-5. Keep chat history after the game ends? (Recommendation: delete with the room.)
+5. Chat history: **Decided: owner-configurable retention, default delete after 3 days.**

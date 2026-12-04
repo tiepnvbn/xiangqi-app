@@ -9,3 +9,4 @@
 - [ ] T205 C2: Playwright two-tab tests (send, rate limit, mute, spectator)
 - [ ] T206 C3: `position_comments`, `reports`, auto-hide threshold, moderation view (after specs/003 T112)
 - [ ] T207 C3/C4: optional sign-in for public comments; ban list; abuse analytics
+- [ ] T208 Retention: `rooms.chat_keep_days` (default 3), owner setting in room, scheduled cleanup of expired messages + tests
