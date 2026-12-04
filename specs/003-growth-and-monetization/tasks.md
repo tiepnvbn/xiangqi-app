@@ -1,7 +1,7 @@
 # Tasks: Growth and monetisation
 
 ## Phase 1 remainder
-- [x] T100 i18n infrastructure: `src/i18n.js` (English strings are keys; VI dictionary + regex rules for dynamic text), `useLang`, `LangSwitch` (EN|VI, remembered in localStorage). Auto-detect: saved choice -> browser language list (vi* -> vi, en* -> en) -> time zone Asia/Ho_Chi_Minh -> otherwise English. No IP geolocation (needs a third-party service and adds privacy cost; browser language is the reliable signal).
+- [x] T100 i18n infrastructure: `src/i18n.js` (English strings are keys; VI dictionary + regex rules for dynamic text), `useLang`, `LangSwitch` (EN|VI, remembered in localStorage). Auto-detect: saved choice -> Vietnamese anywhere in the browser language list -> time zone Asia/Ho_Chi_Minh -> otherwise English (English-browser users in Vietnam get Vietnamese). The EN|VI switch is shown on every screen, including inside each game. No IP geolocation (needs a third-party service and adds privacy cost; browser language is the reliable signal).
 - [x] T101 Translate Hub, all games, online screens, scan messages, error messages (vi + en); verified by an automated scan of visible text in vi locale
 - [ ] T102 Native-speaker review of Vietnamese wording; add a unit test that every UI key used via `t()` has a VI entry (CI guard); consider more languages (add a dictionary + LANGS entry)
 ## Phase 2

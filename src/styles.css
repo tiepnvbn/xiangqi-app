@@ -71,5 +71,5 @@ a.btn:hover{background:#4a4236}
 .waitbar span{flex:1 1 200px}
 .onlsetup{display:flex;flex-direction:column;gap:8px;padding:10px;margin:8px 0;border:1px dashed #5a4f3c;border-radius:10px;max-width:560px}
 .onlsetup label.note{display:block}
-.langsw{position:fixed;top:8px;right:8px;z-index:30;display:flex;gap:4px;background:#1f1b16cc;padding:3px;border-radius:8px}
+.langsw{position:fixed;bottom:8px;right:8px;z-index:30;display:flex;gap:4px;background:#1f1b16cc;padding:3px;border-radius:8px}
 .langsw button{padding:4px 8px;font-size:12px;min-width:0}

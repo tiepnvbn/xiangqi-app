@@ -5,7 +5,8 @@ export const LANGS=['en','vi'];
 const KEY='lang';
 function detect(){
   try{const s=localStorage.getItem(KEY);if(LANGS.includes(s))return s}catch(e){}
-  try{for(const l of (navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||''])){const c=String(l).toLowerCase();if(c.startsWith('vi'))return 'vi';if(c.startsWith('en'))return 'en'}}catch(e){}
+  // Many Vietnamese users run an English browser, so Vietnamese anywhere in the language list wins, then a Vietnam time zone; otherwise English.
+  try{const ls=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']).map(l=>String(l).toLowerCase());if(ls.some(c=>c.startsWith('vi')))return 'vi'}catch(e){}
   try{const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;if(tz==='Asia/Ho_Chi_Minh'||tz==='Asia/Saigon')return 'vi'}catch(e){}
   return 'en'}
 let lang=detect();const subs=new Set();

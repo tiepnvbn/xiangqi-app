@@ -1,6 +1,5 @@
 import {useEffect,useState} from 'react';
 import {t,useLang} from './i18n.js';
-import LangSwitch from './LangSwitch.jsx';
 import {GAMES} from './games.js';
 import App from './App.jsx';
 import CaroGame from './CaroGame.jsx';
@@ -36,7 +35,7 @@ export default function Hub(){
   if(route==='jieqi')return <App key="up" game="up" onHome={()=>go('')}/>;
   if(route==='chess')return <ChessGame onHome={()=>go('')}/>;
   if(route==='caro')return <CaroGame onHome={()=>go('')}/>;
-  return <main className="hub"><LangSwitch/><header><h1>{t('Board Games')}</h1><p>{t('Chọn một trò chơi · Pick a game. Everything runs on your device and works offline.')}</p></header>
+  return <main className="hub"><header><h1>{t('Board Games')}</h1><p>{t('Chọn một trò chơi · Pick a game. Everything runs on your device and works offline.')}</p></header>
     <div className="cards">{GAMES.map(g=>{const Icon=ICONS[g.id];return <a key={g.id} className="card" href={'#/'+g.id} style={{'--accent':g.color}}>
       <div className="ico"><Icon/></div><div className="ct"><h2>{g.title}</h2><div className="sub">{t(g.sub)}</div><p>{t(g.desc)}</p>
       <div className="tags">{g.tags.map(x=><span key={x} className={x==='new'?'tag new':'tag'}>{t(x)}</span>)}</div></div></a>})}</div>
