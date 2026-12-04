@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
+import {t,useLang} from './i18n.js';
 import {Chess} from 'chess.js';
 import {OnlineSetup} from './NewRoom.jsx';
 import {Stockfish,CHESS_LEVELS} from './stockfishClient.js';
@@ -86,22 +87,22 @@ export default function ChessGame({onHome,online}){
           <text x={100+i*65} y={217} textAnchor="middle" fontSize="48" fontFamily="'Segoe UI Symbol','Noto Sans Symbols 2','Apple Symbols','DejaVu Sans',serif" fill={turn==='w'?'#fff':'#1a1a1a'} stroke={turn==='w'?'#222':'#ddd'} strokeWidth="1" paintOrder="stroke">{GLYPH[t]+'︎'}</text></g>)}</g>}
     </svg></div>
     <div className="panel">
-      <div className="row"><button onClick={onHome}>← All games</button></div>
-      <h2 style={{margin:0}}>Cờ Vua · Chess</h2><div className="msg">{status}</div>
+      <div className="row"><button onClick={onHome}>{t('← All games')}</button></div>
+      <h2 style={{margin:0}}>{t('Cờ Vua · Chess')}</h2><div className="msg">{t(status)}</div>
       {online&&online.bar}
-      {view!==null&&<div className="note">Reviewing move {view} of {n}. Arrow keys ◀ ▶ step through the game.</div>}
-      {inChk&&!game.isCheckmate()&&<div className="warn">⚠ {name(shown.turn())} king is in check!</div>}
-      {note&&<div className="note">{note}</div>}{msg&&<div className="msg">{msg}</div>}
-      {startFen===START_FEN&&<div className="note" style={{color:'#bbb'}}>Captured by Black: {lost('w')||'–'} · by White: {lost('b')||'–'}</div>}
-      {!online&&<div className="row"><button className={ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('ai');sv('vs','ai');reset(startFen)}}>vs Engine</button><button className={!ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('two');sv('vs','two');reset(startFen)}}>2 players</button><button className={showOn?'on':''} onClick={()=>setShowOn(true)}>Online</button></div>}
+      {view!==null&&<div className="note">{t('Reviewing move ')}{view}{t(' of ')}{n}{t('. Arrow keys ◀ ▶ step through the game.')}</div>}
+      {inChk&&!game.isCheckmate()&&<div className="warn">⚠ {name(shown.turn())}{t(' king is in check!')}</div>}
+      {note&&<div className="note">{t(note)}</div>}{msg&&<div className="msg">{t(msg)}</div>}
+      {startFen===START_FEN&&<div className="note" style={{color:'#bbb'}}>{t('Captured by Black: ')}{lost('w')||'–'}{t(' · by White: ')}{lost('b')||'–'}</div>}
+      {!online&&<div className="row"><button className={ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('ai');sv('vs','ai');reset(startFen)}}>{t('vs Engine')}</button><button className={!ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('two');sv('vs','two');reset(startFen)}}>{t('2 players')}</button><button className={showOn?'on':''} onClick={()=>setShowOn(true)}>{t('Online')}</button></div>}
       {!online&&showOn&&<OnlineSetup game="chess" onGo={(id,g)=>{location.hash='#/room/'+(g||'x')+'/'+id}}/>}
-      {ai&&<div className="row"><select value={lv} onChange={e=>{setLv(+e.target.value);sv('lv',+e.target.value)}}>{CHESS_LEVELS.map((l,i)=><option key={i} value={i}>{l.name}</option>)}</select>
-        <select value={human} onChange={e=>{setHuman(e.target.value);reset(startFen)}}><option value="w">You: White</option><option value="b">You: Black</option></select></div>}
-      <div className="row">{!online&&<button onClick={undo} disabled={!n}>Undo</button>}<button onClick={()=>setFlip(f=>!f)}>Flip board</button>{!online&&<button onClick={()=>reset()}>New game</button>}</div>
-      <div className="hist" ref={histRef}>{!n&&<span className="note">No moves yet</span>}
+      {ai&&!showOn&&<div className="row"><select value={lv} onChange={e=>{setLv(+e.target.value);sv('lv',+e.target.value)}}>{CHESS_LEVELS.map((l,i)=><option key={i} value={i}>{t(l.name)}</option>)}</select>
+        <select value={human} onChange={e=>{setHuman(e.target.value);reset(startFen)}}><option value="w">{t('You: White')}</option><option value="b">{t('You: Black')}</option></select></div>}
+      <div className="row">{!online&&<button onClick={undo} disabled={!n}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!online&&<button onClick={()=>reset()}>{t('New game')}</button>}</div>
+      <div className="hist" ref={histRef}>{!n&&<span className="note">{t('No moves yet')}</span>}
         {mvRows.map(([i,a,b])=><span key={i}><span className="no">{Math.floor((i+startTurn)/2)+1}{startTurn&&i===0?'…':'.'}</span><button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{a}</button>{b&&<button className={'mv'+(cur===i+2?' cur':'')} onClick={()=>goto(i+2)}>{b}</button>}</span>)}</div>
-      <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button>{view!==null&&<button onClick={()=>setView(null)}>Back to game</button>}</div>
-      {view!==null&&!online&&<div className="row"><button onClick={playFrom}>Play from this position</button></div>}
-      <div className="row"><button onClick={copy} disabled={!n}>Copy PGN</button><button onClick={download} disabled={!n}>Download PGN</button></div>
-      {!online&&<div className="row"><input value={fenIn} onChange={e=>setFenIn(e.target.value)} placeholder="FEN"/><button onClick={loadFen}>Load</button><button onClick={()=>setFenIn(game.fen())}>Get</button></div>}
+      <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button>{view!==null&&<button onClick={()=>setView(null)}>{t('Back to game')}</button>}</div>
+      {view!==null&&!online&&<div className="row"><button onClick={playFrom}>{t('Play from this position')}</button></div>}
+      <div className="row"><button onClick={copy} disabled={!n}>{t('Copy PGN')}</button><button onClick={download} disabled={!n}>{t('Download PGN')}</button></div>
+      {!online&&<div className="row"><input value={fenIn} onChange={e=>setFenIn(e.target.value)} placeholder={t('FEN')}/><button onClick={loadFen}>{t('Load')}</button><button onClick={()=>setFenIn(game.fen())}>{t('Get')}</button></div>}
     </div></div>}

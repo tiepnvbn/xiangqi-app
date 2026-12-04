@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
+import {t,useLang} from './i18n.js';
 import {START,parse,parseLoose,toFen,legal,apply,inCheck,red,pseudo,checkers,kingOf,outcome} from './xq.js';
 import {detect,finishCore,recognize,decodeTemplates,corrections,packTemplate,fixCell,loadUserTemplates,addUserTemplates,clearUserTemplates} from './vision.js';
 import {notes,gameText} from './notation.js';
@@ -24,8 +25,8 @@ function upGameText(mv,res){let o='[Variant "Co up (jieqi)"]\n[Result "'+res+'"]
 function UpInfo({b,hid}){
   const row=side=>{const lost=FULL.slice(),extra={};for(let i=0;i<90;i++){const p=b[i];if(!p||(p===p.toUpperCase())!==(side==='w')||p.toUpperCase()==='K')continue;const k=p.toUpperCase(),j=lost.indexOf(k);if(j>=0)lost.splice(j,1)}
     const un=unseen(b,hid,side),face=Object.entries(un).map(([k,n])=>n+'× '+NAME[k]).join(', ');
-    return <div key={side} className="note"><b>{side==='w'?'Red':'Black'}</b> · face-down pieces left: {Object.values(un).reduce((a,x)=>a+x,0)}{face?` (${face})`:''}{lost.length?` · captured: ${lost.map(k=>glyph(side==='w'?k:k.toLowerCase())).join(' ')}`:''}</div>};
-  return <div className="fixbox"><div className="note">Every piece except the generals starts face-down (shown as ?). A face-down piece moves like the piece that normally starts on that point, then turns over and moves as what it really is. Nobody knows what a face-down piece is until it moves or is captured.</div>{row('w')}{row('b')}</div>}
+    return <div key={side} className="note"><b>{t(side==='w'?'Red':'Black')}</b>{t(' · face-down pieces left: ')}{Object.values(un).reduce((a,x)=>a+x,0)}{face?` (${face})`:''}{lost.length?` · captured: ${lost.map(k=>glyph(side==='w'?k:k.toLowerCase())).join(' ')}`:''}</div>};
+  return <div className="fixbox"><div className="note">{t('Every piece except the generals starts face-down (shown as ?). A face-down piece moves like the piece that normally starts on that point, then turns over and moves as what it really is. Nobody knows what a face-down piece is until it moves or is captured.')}</div>{row('w')}{row('b')}</div>}
 export default function App({game='std',onHome,online:onl}){
   const [showOn,setShowOn]=useState(false);
   const [g0]=useState(()=>game==='up'?newGame():null);
@@ -149,36 +150,36 @@ export default function App({game='std',onHome,online:onl}){
         {!sv&&targets.includes(i)&&<circle cx={cx} cy={cy} r="7" fill="#2a7" opacity=".7" pointerEvents="none"/>}</g>})}
     </svg></div>
     <div className="panel">
-      {onHome&&<div className="row"><button onClick={onHome}>← All games</button></div>}<h2 style={{margin:0}}>{up?'Cờ Úp · Hidden Xiangqi':'Cờ Tướng · Xiangqi'}</h2><div className="msg">{status}</div>{onl&&onl.bar}{sv&&<div className="note">Reviewing move {view} of {n}. Arrow keys ◀ ▶ step through the game.</div>}{dchk&&(sv||!noMoves)&&<div className="warn">⚠ {dWho} general is in check!{!sv&&(vs==='two'||turn===human)?' Capture the attacker, block, or move the general.':''}</div>}{!online&&<div className="note">Offline: playing and photo scanning on this device still work; only the AI fallback needs a connection.</div>}{note&&<div className="note">{note}</div>}<div className="msg">{msg}</div>
-      {!up&&!onl&&<div className="row"><button className={mode==='play'?'on':''} onClick={play}>{vs==='ai'?'Play vs engine':'Play'}</button>
-        <button className={mode==='edit'?'on':''} onClick={()=>{setView(null);setMode('edit')}}>Set up position</button></div>}
-      {!onl&&<div className="row"><button className={vs==='ai'&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('ai')}}>vs Engine</button><button className={vs==='two'&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('two')}}>2 players (same screen)</button>{!up&&<button className={showOn?'on':''} onClick={()=>setShowOn(true)}>Online</button>}</div>}
+      {onHome&&<div className="row"><button onClick={onHome}>{t('← All games')}</button></div>}<h2 style={{margin:0}}>{up?'Cờ Úp · Hidden Xiangqi':'Cờ Tướng · Xiangqi'}</h2><div className="msg">{t(status)}</div>{onl&&onl.bar}{sv&&<div className="note">{t('Reviewing move ')}{view}{t(' of ')}{n}{t('. Arrow keys ◀ ▶ step through the game.')}</div>}{dchk&&(sv||!noMoves)&&<div className="warn">⚠ {dWho}{t(' general is in check!')}{!sv&&(vs==='two'||turn===human)?' Capture the attacker, block, or move the general.':''}</div>}{!online&&<div className="note">Offline: playing and photo scanning on this device still work; only the AI fallback needs a connection.</div>}{note&&<div className="note">{t(note)}</div>}<div className="msg">{t(msg)}</div>
+      {!up&&!onl&&<div className="row"><button className={mode==='play'?'on':''} onClick={play}>{vs==='ai'?t('Play vs engine'):t('Play')}</button>
+        <button className={mode==='edit'?'on':''} onClick={()=>{setView(null);setMode('edit')}}>{t('Set up position')}</button></div>}
+      {!onl&&<div className="row"><button className={vs==='ai'&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('ai')}}>{t('vs Engine')}</button><button className={vs==='two'&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('two')}}>{t('2 players (same screen)')}</button>{!up&&<button className={showOn?'on':''} onClick={()=>setShowOn(true)}>{t('Online')}</button>}</div>}
       {!onl&&!up&&showOn&&<OnlineSetup game="xiangqi" onGo={(id,g)=>{location.hash='#/room/'+(g||'x')+'/'+id}}/>}
-      {vs==='ai'&&<div className="row"><select value={lv} onChange={e=>setLv(+e.target.value)}>{LEVELS.map((l,i)=><option key={i} value={i}>{l}</option>)}</select>
-        <select value={human} onChange={e=>setHuman(e.target.value)}><option value="w">You: Red</option><option value="b">You: Black</option></select></div>}
-      <div className="row">{!onl&&<button onClick={undo}>Undo</button>}<button onClick={()=>setFlip(f=>!f)}>Flip board</button>{!onl&&<button onClick={()=>startVariant(variant)}>New game</button>}</div>
+      {vs==='ai'&&!showOn&&<div className="row"><select value={lv} onChange={e=>setLv(+e.target.value)}>{LEVELS.map((l,i)=><option key={i} value={i}>{t(l)}</option>)}</select>
+        <select value={human} onChange={e=>setHuman(e.target.value)}><option value="w">{t('You: Red')}</option><option value="b">{t('You: Black')}</option></select></div>}
+      <div className="row">{!onl&&<button onClick={undo}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!onl&&<button onClick={()=>startVariant(variant)}>{t('New game')}</button>}</div>
       {up&&<UpInfo b={b} hid={hid}/>}
-      {mode==='play'&&<><div className="hist" ref={histRef}>{mv.length===0&&<span className="note">No moves yet</span>}
+      {mode==='play'&&<><div className="hist" ref={histRef}>{mv.length===0&&<span className="note">{t('No moves yet')}</span>}
         {mv.map((t,i)=>{const first=states[0].turn,mover=i%2===0?first:first==='w'?'b':'w';
           return <span key={i}>{mover==='w'&&<span className="no">{Math.floor((i+(first==='w'?0:1))/2)+1}.</span>}<button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{t}</button></span>})}</div>
-        <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button>{sv&&<button onClick={()=>setView(null)}>Back to game</button>}</div>
-        {sv&&!onl&&<div className="row"><button onClick={playFrom}>Play from this position</button></div>}
-        <div className="row"><button onClick={copyMoves}>Copy moves</button><button onClick={downloadGame}>Download game</button></div></>}
+        <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button>{sv&&<button onClick={()=>setView(null)}>{t('Back to game')}</button>}</div>
+        {sv&&!onl&&<div className="row"><button onClick={playFrom}>{t('Play from this position')}</button></div>}
+        <div className="row"><button onClick={copyMoves}>{t('Copy moves')}</button><button onClick={downloadGame}>{t('Download game')}</button></div></>}
       {mode==='edit'&&<>
         {fix!==null&&b[fix]&&(()=>{const inf=scanInfo.current&&scanInfo.current[fix],isRed=b[fix]===b[fix].toUpperCase(),order=[...new Set([...(inf?[inf.cls,...inf.alts]:[]),...'KABNRCP'])];
           return <div className="fixbox"><div className="note">{inf&&flags.includes(fix)?'Unsure piece: what is it?':'Change this piece to:'}</div>
             <div className="row">{order.map(c=><button key={c} className={b[fix].toUpperCase()===c?'on':''} onClick={()=>applyFix(c)}>{glyph(isRed?c:c.toLowerCase())}</button>)}</div>
-            <div className="row"><button disabled={!pal||pal==='x'} onClick={()=>applyFix('pal')}>Use palette piece</button><button onClick={()=>applyFix('x')}>Remove</button><button onClick={()=>setFix(null)}>Cancel</button></div></div>})()}
-        {corr.length>0&&<div className="fixbox"><div className="note">You changed: {corr.map(c=>glyph(b[c.cell]===b[c.cell].toUpperCase()?c.from:c.from.toLowerCase())+' → '+glyph(b[c.cell])).join('   ')}</div>
+            <div className="row"><button disabled={!pal||pal==='x'} onClick={()=>applyFix('pal')}>{t('Use palette piece')}</button><button onClick={()=>applyFix('x')}>{t('Remove')}</button><button onClick={()=>setFix(null)}>{t('Cancel')}</button></div></div>})()}
+        {corr.length>0&&<div className="fixbox"><div className="note">{t('You changed: ')}{corr.map(c=>glyph(b[c.cell]===b[c.cell].toUpperCase()?c.from:c.from.toLowerCase())+' → '+glyph(b[c.cell])).join('   ')}</div>
           <div className="row"><button onClick={teach}>Teach the app (only if the new piece is right)</button></div></div>}
         <div className="row">{PIECES.map(p=><button key={p} className={pal===p?'on':''} onClick={()=>setPal(p)} style={{color:red(p)?'#f77':'#ddd'}}>{glyph(p)}</button>)}
-          <button className={pal==='x'?'on':''} onClick={()=>setPal('x')}>Erase</button></div>
-        <div className="row"><select value={turn} onChange={e=>setTurn(e.target.value)}><option value="w">Red to move</option><option value="b">Black to move</option></select>
-          <button onClick={()=>setB(Array(90).fill(''))}>Clear</button>{hasDet&&<button onClick={aiReread}>Re-read with AI</button>}</div>
-        {userT.length>0&&<div className="row"><button onClick={()=>{clearUserTemplates();setUserT([]);setMsg('Saved corrections cleared.')}}>Forget saved corrections ({userT.length})</button></div>}
-        <div className="row">Shift all: <button onClick={()=>shift(0,-1)}>←</button><button onClick={()=>shift(0,1)}>→</button><button onClick={()=>shift(-1,0)}>↑</button><button onClick={()=>shift(1,0)}>↓</button></div></>}
-      {!up&&!onl&&<><div className="row"><input value={fen} onChange={e=>setFen(e.target.value)} placeholder="FEN"/>
-        <button onClick={()=>load(fen)}>Load</button><button onClick={()=>setFen(toFen(b,turn))}>Get</button></div>
-      <label>Image to position: <input type="file" accept="image/*" onChange={e=>{const f=e.target.files[0];e.target.value='';scan(f)}}/></label></>}
+          <button className={pal==='x'?'on':''} onClick={()=>setPal('x')}>{t('Erase')}</button></div>
+        <div className="row"><select value={turn} onChange={e=>setTurn(e.target.value)}><option value="w">{t('Red to move')}</option><option value="b">{t('Black to move')}</option></select>
+          <button onClick={()=>setB(Array(90).fill(''))}>{t('Clear')}</button>{hasDet&&<button onClick={aiReread}>{t('Re-read with AI')}</button>}</div>
+        {userT.length>0&&<div className="row"><button onClick={()=>{clearUserTemplates();setUserT([]);setMsg('Saved corrections cleared.')}}>{t('Forget saved corrections (')}{userT.length})</button></div>}
+        <div className="row">{t('Shift all: ')}<button onClick={()=>shift(0,-1)}>←</button><button onClick={()=>shift(0,1)}>→</button><button onClick={()=>shift(-1,0)}>↑</button><button onClick={()=>shift(1,0)}>↓</button></div></>}
+      {!up&&!onl&&<><div className="row"><input value={fen} onChange={e=>setFen(e.target.value)} placeholder={t('FEN')}/>
+        <button onClick={()=>load(fen)}>{t('Load')}</button><button onClick={()=>setFen(toFen(b,turn))}>{t('Get')}</button></div>
+      <label>{t('Image to position: ')}<input type="file" accept="image/*" onChange={e=>{const f=e.target.files[0];e.target.value='';scan(f)}}/></label></>}
     </div></div>;
 }

@@ -14,7 +14,7 @@ vi/en language toggle with a dictionary and `t()`; remember choice; default from
 - Display ads only once traffic justifies it; keep UX light.
 
 ## Requirements
-- FR-001 Language switch covers all UI text, including online screens and errors.
+- FR-001 Language is auto-detected (saved choice, then browser language, then Vietnam time zone; default English) and can be switched manually (EN|VI). Covers all UI text including online screens and errors. Game and brand names (Cờ tướng...) stay as-is.
 - FR-002 Shared links open the exact position/game in <2s and show an image preview.
 - FR-003 Monetisation never blocks core free play; ad/consent compliance (GDPR/Vietnam rules) reviewed before ads.
 - FR-004 Anti-cheat/server validation (spec 002 T025/T026) completed before any ranking, prizes or paid features rely on online results.

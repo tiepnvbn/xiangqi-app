@@ -1,4 +1,6 @@
 import {useEffect,useState} from 'react';
+import {t,useLang} from './i18n.js';
+import LangSwitch from './LangSwitch.jsx';
 import {GAMES} from './games.js';
 import App from './App.jsx';
 import CaroGame from './CaroGame.jsx';
@@ -23,6 +25,7 @@ const ICONS={
     <g stroke="#d33" strokeWidth="5" strokeLinecap="round">{[0,1,2].map(k=><path key={k} d={`M${18+k*24} ${18+k*24}l10 10m0-10l-10 10`}/>)}</g>
     <g fill="none" stroke="#2e86de" strokeWidth="5"><circle cx="71" cy="25" r="6"/><circle cx="25" cy="71" r="6"/><circle cx="47" cy="71" r="6"/></g></svg>};
 export default function Hub(){
+  useLang();
   const [route,setRoute]=useState(read);
   useEffect(()=>{const f=()=>setRoute(read());window.addEventListener('hashchange',f);return()=>window.removeEventListener('hashchange',f)},[]);
   const go=r=>{location.hash=r?'#/'+r:'#/'};
@@ -33,8 +36,8 @@ export default function Hub(){
   if(route==='jieqi')return <App key="up" game="up" onHome={()=>go('')}/>;
   if(route==='chess')return <ChessGame onHome={()=>go('')}/>;
   if(route==='caro')return <CaroGame onHome={()=>go('')}/>;
-  return <main className="hub"><header><h1>Board Games</h1><p>Chọn một trò chơi · Pick a game. Everything runs on your device and works offline.</p></header>
+  return <main className="hub"><LangSwitch/><header><h1>{t('Board Games')}</h1><p>{t('Chọn một trò chơi · Pick a game. Everything runs on your device and works offline.')}</p></header>
     <div className="cards">{GAMES.map(g=>{const Icon=ICONS[g.id];return <a key={g.id} className="card" href={'#/'+g.id} style={{'--accent':g.color}}>
-      <div className="ico"><Icon/></div><div className="ct"><h2>{g.title}</h2><div className="sub">{g.sub}</div><p>{g.desc}</p>
-      <div className="tags">{g.tags.map(t=><span key={t} className={t==='new'?'tag new':'tag'}>{t}</span>)}</div></div></a>})}</div>
-    <footer className="ver">Build {__BUILD__}</footer></main>}
+      <div className="ico"><Icon/></div><div className="ct"><h2>{g.title}</h2><div className="sub">{t(g.sub)}</div><p>{t(g.desc)}</p>
+      <div className="tags">{g.tags.map(x=><span key={x} className={x==='new'?'tag new':'tag'}>{t(x)}</span>)}</div></div></a>})}</div>
+    <footer className="ver">{t('Build ')}{__BUILD__}</footer></main>}

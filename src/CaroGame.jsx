@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
+import {t,useLang} from './i18n.js';
 import {winAt,newBoard,playerAt,SIZES} from './caro.js';
 import {CARO_LEVELS} from './caroAI.js';
 import {OnlineSetup} from './NewRoom.jsx';
@@ -53,18 +54,18 @@ export default function CaroGame({onHome,online}){
       {wl&&<line x1={xy(wl[0])[0]} y1={xy(wl[0])[1]} x2={xy(wl[1])[0]} y2={xy(wl[1])[1]} stroke="#1a8f4a" strokeWidth="5" strokeLinecap="round" opacity=".85"/>}
     </svg></div>
     <div className="panel">
-      <div className="row"><button onClick={onHome}>← All games</button></div>
-      <h2 style={{margin:0}}>Cờ Caro · Gomoku</h2><div className="msg">{status}</div>
-      {online&&online.bar}{note&&<div className="note">{note}</div>}
-      <div className="note" style={{color:'#bbb'}}>Move {moves.length}{last?` · last: ${String.fromCharCode(97+last.i%N)}${N-((last.i/N)|0)} by ${name(last.p)}`:''}</div>
-      {!online&&<div className="row"><button className={ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);set('vs',setVs,'ai')}}>vs AI</button><button className={!ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);set('vs',setVs,'two')}}>2 players</button><button className={showOn?'on':''} onClick={()=>setShowOn(true)}>Online</button></div>}
+      <div className="row"><button onClick={onHome}>{t('← All games')}</button></div>
+      <h2 style={{margin:0}}>{t('Cờ Caro · Gomoku')}</h2><div className="msg">{t(status)}</div>
+      {online&&online.bar}{note&&<div className="note">{t(note)}</div>}
+      <div className="note" style={{color:'#bbb'}}>{t('Move ')}{moves.length}{last?` · last: ${String.fromCharCode(97+last.i%N)}${N-((last.i/N)|0)} by ${name(last.p)}`:''}</div>
+      {!online&&<div className="row"><button className={ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);set('vs',setVs,'ai')}}>{t('vs AI')}</button><button className={!ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);set('vs',setVs,'two')}}>{t('2 players')}</button><button className={showOn?'on':''} onClick={()=>setShowOn(true)}>{t('Online')}</button></div>}
       {!online&&showOn&&<OnlineSetup game="caro" onGo={(id,g)=>{location.hash='#/room/'+(g||'x')+'/'+id}}/>}
-      {ai&&<div className="row"><select value={lv} onChange={e=>set('lv',setLv,+e.target.value)}>{CARO_LEVELS.map((l,i)=><option key={i} value={i}>{l.name}</option>)}</select>
-        <select value={human} onChange={e=>{setHuman(+e.target.value);reset()}}><option value={1}>You: X (first)</option><option value={2}>You: O (second)</option></select></div>}
+      {ai&&!showOn&&<div className="row"><select value={lv} onChange={e=>set('lv',setLv,+e.target.value)}>{CARO_LEVELS.map((l,i)=><option key={i} value={i}>{t(l.name)}</option>)}</select>
+        <select value={human} onChange={e=>{setHuman(+e.target.value);reset()}}><option value={1}>{t('You: X (first)')}</option><option value={2}>{t('You: O (second)')}</option></select></div>}
       {!online&&<>
-      <div className="row"><select value={N} onChange={e=>set('N',setN,+e.target.value)}>{SIZES.map(s=><option key={s} value={s}>{s}×{s} board</option>)}</select>
-        <label style={{display:'flex',gap:6,alignItems:'center',fontSize:14}}><input type="checkbox" checked={rule==='vn'} onChange={e=>set('rule',setRule,e.target.checked?'vn':'free')}/>Blocked-both-ends rule</label></div>
+      <div className="row"><select value={N} onChange={e=>set('N',setN,+e.target.value)}>{SIZES.map(s=><option key={s} value={s}>{s}×{s}{t(' board')}</option>)}</select>
+        <label style={{display:'flex',gap:6,alignItems:'center',fontSize:14}}><input type="checkbox" checked={rule==='vn'} onChange={e=>set('rule',setRule,e.target.checked?'vn':'free')}/>{t('Blocked-both-ends rule')}</label></div>
       </>}
-      <div className="note" style={{color:'#999'}}>{rule==='vn'?'Five in a row wins unless BOTH ends are blocked by the opponent (board edges do not block).':'Five or more in a row wins.'}</div>
-      {!online&&<div className="row"><button onClick={undo} disabled={!moves.length}>Undo</button><button onClick={reset}>New game</button></div>}
+      <div className="note" style={{color:'#999'}}>{t(rule==='vn'?'Five in a row wins unless BOTH ends are blocked by the opponent (board edges do not block).':'Five or more in a row wins.')}</div>
+      {!online&&<div className="row"><button onClick={undo} disabled={!moves.length}>{t('Undo')}</button><button onClick={reset}>{t('New game')}</button></div>}
     </div></div>}
