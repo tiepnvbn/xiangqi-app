@@ -4,7 +4,8 @@
 - [ ] T201 C1: `room_messages` table + `send_room_message` RPC (preset only) + RLS/realtime + PGlite tests
 - [ ] T202 C1: reactions UI in OnlineBar (drawer), i18n keys vi/en/zh, mock transport support
 - [ ] T203 C2: free text with length cap, rate limit, URL/profanity filter, mute, unread badge
-- [ ] T204 C2: spectator read-only logic + creator "No chat" option in OnlineSetup
+- [ ] T204 C2: roles and permissions: invited player auto-allowed; guests muted by default; `rooms.guest_chat` (off/ask/on), `room_chat_grants`, owner RPCs (`set_guest_chat`, `grant_guest`, `mute_seat`), guest `request_chat`; server-side enforcement + PGlite tests
+- [ ] T204b C2: owner Guests panel UI (Allow / Mute / Kick, requests badge), muted-guest message and Request to chat; creator "No chat" option in OnlineSetup
 - [ ] T205 C2: Playwright two-tab tests (send, rate limit, mute, spectator)
 - [ ] T206 C3: `position_comments`, `reports`, auto-hide threshold, moderation view (after specs/003 T112)
 - [ ] T207 C3/C4: optional sign-in for public comments; ban list; abuse analytics

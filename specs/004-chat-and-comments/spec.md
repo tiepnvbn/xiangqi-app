@@ -13,10 +13,27 @@ Chat is the cheapest way to make online rooms feel alive (friends talk, stranger
 | C. **Comments on shared positions / puzzles** (threaded or flat) | Community feed (spec 003 T112) | High for retention and SEO | High: public, persistent, moderation needed | Do with the feed, behind reporting + rate limits |
 Not recommended now: global lobby chat, private DMs, voice/video.
 
+## 2b. Roles and permissions (owner decision, 2026-12-04)
+Roles in a room: **Owner** (the person who created the room, seat holder), **Invited player** (the opponent who joined through the invite link and took the second seat), **Guest** (anyone else who opens the link and watches, seat -1).
+
+| Role | Read chat | Write chat | Can moderate |
+|---|---|---|---|
+| Owner | yes | yes (always) | yes |
+| Invited player | yes | **yes, auto-allowed** (no approval needed) | no |
+| Guest | yes (if room chat is visible) | **no by default; the Owner can Allow or Mute each guest** | no |
+
+Rules:
+- The invited player is allowed to chat automatically as soon as they take their seat; the owner cannot be muted by anyone, and the owner may also mute the invited player (e.g. abuse), shown as a per-user toggle.
+- Guests start as **muted (read-only)**. The owner sees a list of guests (display name + short id) with **Allow** / **Mute** buttons, and a room-wide switch: *Guests can chat: Off / Ask me / On* (default Off; "Ask me" shows a request from the guest the owner can approve; "On" lets every guest write, still rate limited).
+- Owner can also remove a message and **kick/ban** a guest token from the room's chat.
+- Presets/reactions (feature A) follow the same permission: a muted guest cannot send reactions either; the invited player can.
+- Permissions are enforced on the server in the RPC (never only in the UI): `send_room_message` checks the sender's token -> seat/role, and for guests checks `room_chat_grants`.
+
 ## 3. User stories
 1. As a player I send a quick reaction and my opponent sees it instantly, in their own language.
 2. As a player I type a short message to my opponent during or after the game.
-3. As a spectator I can read the room chat; whether I may write is decided by the room creator (default: spectators read-only, or a separate spectator channel).
+3. As a guest (spectator) I can read the room chat; I can write only if the room owner has allowed me (default muted). I can ask to be allowed.
+3b. As the owner I can allow or mute any guest, switch guest chat Off / Ask me / On for the whole room, and mute the invited player if needed. The invited player can chat immediately without approval.
 4. As any user I can mute/hide chat (per room, remembered), and report a message.
 5. As a visitor of a shared position I can read comments, and post one with a display name.
 6. As an owner/moderator I can remove a message or ban a client token.
@@ -24,7 +41,8 @@ Not recommended now: global lobby chat, private DMs, voice/video.
 ## 4. Functional requirements
 - FR-01 Messages are scoped to a room (`room_id`) or a position (`position_id`); never global.
 - FR-02 Length cap (e.g. 200 chars), no HTML (plain text only, escaped), rate limit (e.g. 1 msg / 1.5s, 20 / minute per seat).
-- FR-03 Only seated players (valid seat token) can post to the player channel; spectators per FR room setting.
+- FR-03 Seated players (owner and invited player) can post as soon as they hold a valid seat token. Guests can post only if granted by the owner (per-guest grant or room setting *Guests can chat = On*). All checks run server-side in the RPC.
+- FR-03b Owner controls: Allow/Mute per guest, room setting Off / Ask me / On (default Off), mute/unmute the invited player, delete a message, kick a guest.
 - FR-04 Realtime delivery < 1s using the existing Supabase Realtime path; polling fallback like rooms.
 - FR-05 Chat can be turned off per room (creator toggle) and per user (local mute). A "chat off" default for rooms created with the "No chat" option.
 - FR-06 Basic profanity/link filter (word list per language vi/en/zh; block URLs from non-friends); filtered text replaced by `***` or rejected.
@@ -35,6 +53,7 @@ Not recommended now: global lobby chat, private DMs, voice/video.
 
 ## 5. Data model (Supabase)
 ```
+room_chat_grants(room_id text, client_id text, role text check in ('allowed','muted','requested','banned'), updated_at, pk(room_id, client_id))  -- guests identified by a random client_id stored in the browser; `rooms.guest_chat` text check in ('off','ask','on') default 'off'; `rooms.chat_muted_seat` boolean[] for muting a seated player
 room_messages(id bigint pk, room_id text fk rooms, seat smallint, kind text check in ('text','preset'),
               body text (<=200), preset_key text, created_at timestamptz default now())
 position_comments(id bigint pk, position_id uuid, author_name text, client_id text, body text, parent_id bigint null,
@@ -42,11 +61,12 @@ position_comments(id bigint pk, position_id uuid, author_name text, client_id te
 reports(id, target_type, target_id, reason, client_id, created_at)
 ```
 - Browser may only SELECT messages for rooms it knows (RLS: select allowed; no insert/update/delete policy).
-- All writes through SECURITY DEFINER RPCs: `send_room_message(room_id, token, kind, body|preset_key)` (validates token -> seat, length, rate limit by last message time per seat), `report_message(...)`, `post_comment(...)`.
+- All writes through SECURITY DEFINER RPCs: `send_room_message(room_id, token|client_id, kind, body|preset_key)` (validates seat token -> seat or guest client_id -> grant, checks `guest_chat` and mute flags, length, rate limit), owner-only RPCs `set_guest_chat(room_id, token, mode)`, `grant_guest(room_id, token, client_id, allow|mute|ban)`, `mute_seat(room_id, token, seat, bool)`, guest RPC `request_chat(room_id, client_id)`, `report_message(...)`, `post_comment(...)`.
 - Realtime: add `room_messages` to the `supabase_realtime` publication (filter by `room_id`).
 - Rate limit in SQL (compare `now()` to the seat's last message) plus a max N messages per room.
 
 ## 6. UX sketch
+- Owner sees a small **Guests** panel in the chat drawer: room switch (Off / Ask me / On), list of guests with Allow / Mute / Kick, pending requests with a badge. A muted guest sees a disabled input with "The room owner has not allowed guests to chat" and a **Request to chat** button.
 - Online bar gains a chat button with unread count; opens a bottom drawer (phone) or side panel (desktop): message list, text input (Enter to send), row of quick-reaction buttons, mute toggle, report on long-press/menu.
 - Preset phrases (keys): good_game, nice_move, oops, thinking, rematch, thanks, hello, gg_wp; emoji reactions: 👍 😮 😅 🙏.
 - System messages (not user text): "Opponent joined", "Draw offered", "Opponent reconnected" (reuse existing events).
@@ -69,7 +89,7 @@ reports(id, target_type, target_id, reason, client_id, created_at)
 
 ## 9. Open decisions for the owner
 1. Should strangers be able to chat (public rooms/matchmaking) or only people who share a link? (Recommendation: link-only for now.)
-2. Can spectators write? (Recommendation: read-only by default.)
+2. Can spectators write? **Decided: guests are muted by default; the owner can allow or mute each one; the invited player is auto-allowed.** Still open: should the default room setting be Off or Ask me?
 3. Require sign-in for public comments? (Recommendation: yes before launching the feed.)
 4. Who moderates, and what languages must the word filter cover? (vi, en, zh at least.)
 5. Keep chat history after the game ends? (Recommendation: delete with the room.)
