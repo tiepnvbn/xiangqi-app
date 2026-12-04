@@ -89,7 +89,7 @@ reports(id, target_type, target_id, reason, client_id, created_at)
 
 ## 9. Open decisions for the owner
 1. Should strangers be able to chat (public rooms/matchmaking) or only people who share a link? (Recommendation: link-only for now.)
-2. Can spectators write? **Decided: guests are muted by default; the owner can allow or mute each one; the invited player is auto-allowed.** Still open: should the default room setting be Off or Ask me?
+2. Can spectators write? **Decided: guests are muted by default; the owner can allow or mute each one; the invited player is auto-allowed.** **Decided: the room-wide *Guests can chat* setting defaults to Off** (guests read-only until the owner allows them or switches the room to Ask me / On).
 3. Require sign-in for public comments? (Recommendation: yes before launching the feed.)
 4. Who moderates, and what languages must the word filter cover? (vi, en, zh at least.)
 5. Keep chat history after the game ends? (Recommendation: delete with the room.)

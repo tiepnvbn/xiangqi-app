@@ -1,6 +1,6 @@
 # Tasks: Chat and comments (proposal)
 
-- [ ] T200 Decide open questions in spec.md section 9
+- [ ] T200 Decide remaining open questions in spec.md section 9 (decided so far: guests muted by default, invited player auto-allowed, room default Off)
 - [ ] T201 C1: `room_messages` table + `send_room_message` RPC (preset only) + RLS/realtime + PGlite tests
 - [ ] T202 C1: reactions UI in OnlineBar (drawer), i18n keys vi/en/zh, mock transport support
 - [ ] T203 C2: free text with length cap, rate limit, URL/profanity filter, mute, unread badge
