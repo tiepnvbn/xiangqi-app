@@ -94,7 +94,10 @@ const cidG='guest-secret-0123456789abcdef',cidH='other-secret-0123456789abcdef';
 ok('chat: owner (seat 0) can send a preset',(await call('send_room_message',[id,a.token,null,'Alice','preset','hello'])).body==='hello');
 await q(`update room_messages set created_at = now() - interval '5 seconds'`);
 ok('chat: invited player is auto-allowed',(await call('send_room_message',[id,b.token,null,'Bob','preset','good_game'])).seat===1);
-ok('chat: free text is refused (presets only for now)',(await err('send_room_message',[id,a.token,null,'Alice','text','hi']))==='bad_message');
+ok('chat: free text from a player works, trimmed and controls removed',(await call('send_room_message',[id,a.token,null,'Alice','text','  hi\nthere  '])).body==='hi there');
+await q(`update room_messages set created_at = now() - interval '5 seconds' where seat = 0`);
+ok('chat: empty / 201-char text refused',(await err('send_room_message',[id,a.token,null,'Alice','text','   ']))==='bad_message'&&(await err('send_room_message',[id,a.token,null,'Alice','text','x'.repeat(201)]))==='bad_message');
+ok('chat: unknown kind refused',(await err('send_room_message',[id,a.token,null,'Alice','image','x']))==='bad_message');
 ok('chat: unknown preset refused',(await err('send_room_message',[id,a.token,null,'Alice','preset','<script>']))==='bad_message');
 ok('chat: rate limit (1 msg/s per sender)',(await err('send_room_message',[id,b.token,null,'Bob','preset','thanks']))==='rate_limited');
 ok('chat: guest is muted by default',(await err('send_room_message',[id,null,cidG,'Carol','preset','hello']))==='not_allowed');
@@ -108,6 +111,12 @@ ok('guest asks to chat',(await call('request_chat',[id,cidG,'Carol'])).guest_id=
 ok('a request alone does not allow writing',(await err('send_room_message',[id,null,cidG,'Carol','preset','hello']))==='not_allowed');
 ok('owner allows the guest',(await call('grant_guest',[id,a.token,gid,'Carol','allowed'])).ok===true);
 ok('allowed guest can write',(await call('send_room_message',[id,null,cidG,'Carol','preset','hello'])).seat===-1);
+await q(`update room_messages set created_at = now() - interval '5 seconds'`);
+ok('guest text works',(await call('send_room_message',[id,null,cidG,'Carol','text','nice game'])).body==='nice game');
+await q(`update room_messages set created_at = now() - interval '5 seconds'`);
+for(const bad of ['see https://spam.example.com','visit spam.vn now','call 0912 345 678','add me @bobby99','zalo me','www.x.io']){ok('guest link/contact refused: '+bad,(await err('send_room_message',[id,null,cidG,'Carol','text',bad]))==='no_links');}
+ok('a player may send a link (only guests are restricted)',(await call('send_room_message',[id,b.token,null,'Bob','text','1.e4 e5 see lichess.org'])).seat===1);
+await q(`update room_messages set created_at = now() - interval '5 seconds'`);
 ok('other guests still cannot',(await err('send_room_message',[id,null,cidH,'Dave','preset','hello']))==='not_allowed');
 await call('grant_guest',[id,a.token,gid,'Carol','muted']);
 ok('owner mutes the guest',(await err('send_room_message',[id,null,cidG,'Carol','preset','oops']))==='muted');

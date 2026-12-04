@@ -128,7 +128,7 @@ Cờ tướng, Cờ vua and Cờ caro support live 2-player rooms: **Hub → "Pl
 3. The project URL and publishable key are in `src/online/config.js` (override with `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`). Never put a `service_role` key in this repo.
 
 ### Chat
-Quick reactions in online rooms. The room owner and the invited player can always chat; guests (spectators) are read-only until the owner allows them (per guest, or room-wide Off / Ask me / On, default Off). History is kept 3 days by default (owner can pick 1-30); run `select public.cleanup_chat();` periodically or schedule it with pg_cron. **After updating, re-run `supabase/schema.sql` in the SQL Editor** (it adds the chat tables and functions).
+Quick reactions and typed messages (max 200 characters) in online rooms, with a Vietnamese / English / Chinese word filter (word lists in `src/chatFilter.js`). The room owner and the invited player can always chat; guests (spectators) are read-only until the owner allows them (per guest, or room-wide Off / Ask me / On, default Off). History is kept 3 days by default (owner can pick 1-30); run `select public.cleanup_chat();` periodically or schedule it with pg_cron. **After updating, re-run `supabase/schema.sql` in the SQL Editor** (it adds the chat tables and functions).
 
 ### Limitations
 - Move legality and results are checked in the players' browsers; the server enforces turn order, clocks and seats only. Fine for friendly games, not for ranked play.

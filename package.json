@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node src/test.js && node src/test.jieqi.js && node src/test.caro.js && node src/test.chess.js && node supabase/test-schema.mjs",
+    "test": "node src/test.js && node src/test.jieqi.js && node src/test.caro.js && node src/test.chess.js && node src/test.chat.js && node supabase/test-schema.mjs",
     "predev": "node scripts/copy-stockfish.mjs",
     "prebuild": "node scripts/copy-stockfish.mjs"
   },

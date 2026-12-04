@@ -19,7 +19,7 @@ export function useChat(id,room,getToken,enabled=true,applyRoom){
   const unread=msgs.filter(m=>m.id>seen&&!mine(m)).length;
   const requests=grants.filter(g=>g.role==='requested').length;
   return{msgs,grants,status,unread,requests,markSeen:()=>setSeen(msgs.length?msgs[msgs.length-1].id:0),mine,
-    send:body=>call('sendMessage',{kind:'preset',body}),request:()=>call('requestChat',{}),
+    send:body=>call('sendMessage',{kind:'preset',body}),sendText:body=>call('sendMessage',{kind:'text',body}),request:()=>call('requestChat',{}),
     setMode:mode=>call('setGuestChat',{mode}),setKeep:days=>call('setChatKeep',{days}),
     grant:(guest,name,role)=>call('grantGuest',{guest,name,role}),muteSeat:(seat,muted)=>call('muteSeat',{seat,muted}),del:msg=>call('deleteMessage',{msg})};
 }

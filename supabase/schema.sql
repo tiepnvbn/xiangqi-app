@@ -46,10 +46,13 @@ create table if not exists public.room_messages (
   seat smallint not null,                     -- 0/1 = player seat, -1 = guest
   guest_id text,
   name text not null,
-  kind text not null check (kind in ('preset')),
+  kind text not null check (kind in ('preset','text')),
   body text not null,
   created_at timestamptz not null default now()
 );
+-- older databases were created with presets only
+alter table public.room_messages drop constraint if exists room_messages_kind_check;
+alter table public.room_messages add constraint room_messages_kind_check check (kind in ('preset','text'));
 create index if not exists room_messages_room_idx on public.room_messages(room_id, id);
 alter table public.room_chat_grants enable row level security;
 alter table public.room_messages enable row level security;
@@ -255,7 +258,12 @@ language plpgsql security definer set search_path = public as $$
 declare r rooms; v_seat int; gid text; g room_chat_grants; nm text; last timestamptz; m room_messages;
 begin
   select * into r from rooms where id = p_id; if not found then raise exception 'no_room'; end if;
-  if p_kind <> 'preset' or not _chat_ok_preset(p_body) then raise exception 'bad_message'; end if;
+  if p_kind = 'preset' then
+    if not _chat_ok_preset(p_body) then raise exception 'bad_message'; end if;
+  elsif p_kind = 'text' then
+    p_body := trim(regexp_replace(coalesce(p_body,''), '[[:cntrl:]]+', ' ', 'g'));
+    if length(p_body) < 1 or length(p_body) > 200 then raise exception 'bad_message'; end if;
+  else raise exception 'bad_message'; end if;
   v_seat := _seat_of(p_id, p_token);
   nm := left(coalesce(nullif(trim(p_name),''),'Guest'),24);
   if v_seat is not null then
@@ -270,6 +278,8 @@ begin
     select max(created_at) into last from room_messages where room_id = p_id and guest_id = gid;
     v_seat := -1;
   end if;
+  -- guests may not post links or contact details (the browser also masks bad words; the owner can mute, kick or delete)
+  if v_seat = -1 and p_kind = 'text' and p_body ~* '(https?://|www\.|[a-z0-9-]+\.(com|net|org|io|vn|cn|me|gg|ly|co|tv|xyz)\y|[0-9][0-9 .-]{7,}[0-9]|@[a-z0-9_]{3,}|\y(zalo|telegram|wechat|whatsapp|facebook|fb|line)\y)' then raise exception 'no_links'; end if;
   if last is not null and clock_timestamp() - last < interval '1 second' then raise exception 'rate_limited'; end if;
   if (select count(*) from room_messages where room_id = p_id) >= 300 then raise exception 'room_full'; end if;
   insert into room_messages(room_id, seat, guest_id, name, kind, body) values (p_id, v_seat, gid, nm, p_kind, p_body) returning * into m;

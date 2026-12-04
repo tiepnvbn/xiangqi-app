@@ -82,3 +82,4 @@ a.btn:hover{background:#4a4236}
 .chatbox .presets{display:flex;flex-wrap:wrap;gap:4px}.chatbox .presets button{padding:4px 8px;font-size:13px}
 .chatbox .owner{border-top:1px dashed #5a4f3c;padding-top:6px;display:flex;flex-direction:column;gap:4px}
 .chatbox .g button{padding:3px 8px;font-size:12px}.chatbox .req{color:#f5c542}
+.chatbox .say{display:flex;gap:6px}.chatbox .say input{flex:1;min-width:0}

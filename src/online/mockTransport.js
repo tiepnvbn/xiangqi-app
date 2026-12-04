@@ -44,9 +44,10 @@ export const mockTransport={
     if(r.rematch===null){r.rematch=newId;return put(d,id,r)}return r},
   // ---- chat: same rules as the SQL functions
   async sendMessage({id,token,cid,name,kind,body}){const d=load(),x=get(d,id),r=x.room;x.messages=x.messages||[];x.grants=x.grants||{};
-    if(kind!=='preset'||!PRESETS.includes(body))E('bad_message');let seat=seatOf(x,token),gid=null,nm=nameOf(name);
+    if(kind==='preset'){if(!PRESETS.includes(body))E('bad_message')}else if(kind==='text'){body=String(body||'').replace(/[\u0000-\u001f\u007f]+/g,' ').trim();if(body.length<1||body.length>200)E('bad_message')}else E('bad_message');let seat=seatOf(x,token),gid=null,nm=nameOf(name);
     if(seat!==null){if(r.chat_muted[seat])E('muted')}
     else{if(!cid||cid.length<16||cid.length>80)E('not_allowed');gid=h32(cid);const g=x.grants[gid];if(g&&(g.role==='muted'||g.role==='banned'))E('muted');if(!(g&&g.role==='allowed')&&r.guest_chat!=='on')E('not_allowed');seat=-1}
+    if(seat===-1&&kind==='text'&&/(https?:\/\/|www\.|[a-z0-9-]+\.(com|net|org|io|vn|cn|me|gg|ly|co|tv|xyz)\b|\d[\d\s.-]{7,}\d|@[a-z0-9_]{3,}|\b(zalo|telegram|wechat|whatsapp|facebook|fb|line)\b)/i.test(body))E('no_links');
     const last=x.messages.filter(m=>m.seat===seat&&m.guest_id===gid).pop();if(last&&Date.now()-Date.parse(last.created_at)<1000)E('rate_limited');
     if(x.messages.length>=300)E('room_full');
     const m={id:x.nextMsg++,room_id:id,seat,guest_id:gid,name:nm,kind,body,created_at:new Date().toISOString()};x.messages.push(m);save(d);bc&&bc.postMessage({t:'chat',id});return m},
