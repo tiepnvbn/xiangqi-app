@@ -1,13 +1,17 @@
 // Tiny i18n: English strings are the keys; Vietnamese lives in VI (+ RULES for dynamic text).
 // Language is auto-detected from the browser (language list, then time zone); anything that is not Vietnamese falls back to English.
 import {useSyncExternalStore} from 'react';
-export const LANGS=['en','vi'];
+export const LANGS=['en','vi','zh'];
+export const LANG_LABEL={en:'EN',vi:'VI',zh:'中文'};
 const KEY='lang';
+const ZH_TZ=['Asia/Shanghai','Asia/Chongqing','Asia/Harbin','Asia/Urumqi','Asia/Hong_Kong','Asia/Macau','Asia/Taipei'];
 function detect(){
   try{const s=localStorage.getItem(KEY);if(LANGS.includes(s))return s}catch(e){}
-  // Many Vietnamese users run an English browser, so Vietnamese anywhere in the language list wins, then a Vietnam time zone; otherwise English.
-  try{const ls=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']).map(l=>String(l).toLowerCase());if(ls.some(c=>c.startsWith('vi')))return 'vi'}catch(e){}
-  try{const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;if(tz==='Asia/Ho_Chi_Minh'||tz==='Asia/Saigon')return 'vi'}catch(e){}
+  // Many users run an English browser in their own country, so: the first Vietnamese/Chinese entry anywhere in the language list wins,
+  // then the time zone (Vietnam, China/HK/Taiwan), otherwise English.
+  try{const ls=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']).map(l=>String(l).toLowerCase());
+    for(const c of ls){if(c.startsWith('vi'))return 'vi';if(c.startsWith('zh'))return 'zh'}}catch(e){}
+  try{const tz=Intl.DateTimeFormat().resolvedOptions().timeZone;if(tz==='Asia/Ho_Chi_Minh'||tz==='Asia/Saigon')return 'vi';if(ZH_TZ.includes(tz))return 'zh'}catch(e){}
   return 'en'}
 let lang=detect();const subs=new Set();
 export const getLang=()=>lang;
@@ -16,6 +20,7 @@ export const useLang=()=>useSyncExternalStore(f=>{subs.add(f);return()=>subs.del
 try{document.documentElement.lang=lang}catch(e){}
 
 const VI={
+'Xiangqi':'Cờ tướng','Jieqi':'Cờ úp','Jieqi (Hidden Xiangqi)':'Cờ úp','Chess':'Cờ vua','Gomoku':'Cờ caro','Gomoku (Five in a Row)':'Cờ caro','Chinese chess':'Cờ tướng Trung Hoa','Hidden-piece Xiangqi':'Quân úp, lật khi đi','Powered by Stockfish':'Dùng Stockfish','Five in a row':'Năm quân liên tiếp','Pick a game. Everything runs on your device and works offline.':'Chọn một trò chơi. Mọi thứ chạy trên thiết bị của bạn và dùng được khi không có mạng.',
 'Board Games':'Trò chơi bàn cờ','← All games':'← Tất cả trò chơi','Pick a game. Everything runs on your device and works offline.':'Chọn một trò chơi. Mọi thứ chạy trên thiết bị của bạn và dùng được khi không có mạng.',
 'Chọn một trò chơi · Pick a game. Everything runs on your device and works offline.':'Chọn một trò chơi. Mọi thứ chạy trên thiết bị của bạn và dùng được khi không có mạng.',
 // games
@@ -62,7 +67,7 @@ const VI={
 const nm=s=>VI[s]||s;
 const ord=(x)=>x;
 // [regex, (match..)=>string]
-const RULES=[
+const RULES_VI=[
  [/^(Draw|You win|You lose) — (.+)$/,(m,a,b)=>`${VI[a]||a} — ${rs(b)}`],
  [/^(.+) wins — (.+)$/,(m,a,b)=>`${nm(a)} thắng — ${rs(b)}`],
  [/^(You|Engine|AI) \((.+)\) to move$/,(m,w,a)=>`${w==='You'?'Bạn':'Máy'} (${nm(a)}) đi`],
@@ -86,9 +91,74 @@ const RULES=[
  [/^Captured by (Black|White|Red): (.*)$/,(m,s,r)=>`${nm(s)} đã ăn: ${r}`],
 ];
 function rs(b){return ({'the rules of the game':'theo luật cờ','checkmate':'chiếu hết','resignation':'xin thua','time ran out':'hết giờ','agreement':'đồng ý hòa','five in a row':'năm quân liên tiếp','board full':'bàn cờ đầy','stalemate':'hết nước đi','rule':'theo luật','repetition':'lặp thế','insufficient material':'không đủ lực lượng'})[b]||b}
+
+const ZH={
+'Xiangqi':'中国象棋','Jieqi':'揭棋','Jieqi (Hidden Xiangqi)':'揭棋（暗子象棋）','Chess':'国际象棋','Gomoku':'五子棋','Gomoku (Five in a Row)':'五子棋','Chinese chess':'中国象棋','Hidden-piece Xiangqi':'暗子象棋，走子时翻开','Powered by Stockfish':'由 Stockfish 驱动','Five in a row':'五子连珠',
+'Board Games':'棋类游戏','← All games':'← 所有游戏','Pick a game. Everything runs on your device and works offline.':'选择一个游戏。一切都在你的设备上运行，离线也能玩。',
+'Play the engine at 6 levels or a friend on the same screen, set up any position, scan a board from a photo.':'6 个难度对战电脑，或与朋友同屏对弈；可摆任意局面，也可从照片识别棋盘。',
+'Every piece starts face-down and is revealed when it first moves. Pure nerve and luck.':'所有棋子都是暗的，第一次走动时才翻开。比的是胆量和运气。',
+'Full rules, six engine levels from Beginner to full-strength Stockfish, review and PGN export.':'完整规则，6 个电脑难度（从入门到全力 Stockfish），可复盘并导出 PGN。',
+'Get five in a row first. Play the AI at 5 levels or a friend on the same screen.':'先连成五子者胜。5 个难度对战电脑，或与朋友同屏对弈。',
+'vs engine':'人机对战','vs AI':'人机对战','2 players':'双人','online':'在线','photo scan':'照片识别','new':'新','15×15 / 19×19':'15×15 / 19×19',
+'vs Engine':'人机对战','2 players (same screen)':'双人（同屏）','Online':'在线','Undo':'悔棋','Flip board':'翻转棋盘','New game':'新对局','No moves yet':'还没有走子',
+'Back to game':'返回对局','Play from this position':'从此局面开始','Copy PGN':'复制 PGN','Download PGN':'下载 PGN','Copy moves':'复制着法','Download game':'下载棋谱','Load':'载入','Get':'获取','Cancel':'取消','Clear':'清空','Erase':'擦除','Remove':'移除',
+'Play':'开始','Play vs engine':'对战电脑','Set up position':'摆局','Edit mode':'摆局模式','Game over':'对局结束','Image to position:':'照片转局面：','Image to position: ':'照片转局面：',
+'You: Red':'你：红方','You: Black':'你：黑方','You: White':'你：白方','You: X (first)':'你：X（先手）','You: O (second)':'你：O（后手）','Red to move':'红方走','Black to move':'黑方走',
+'Red':'红方','Black':'黑方','White':'白方','Random':'随机','Blocked-both-ends rule':'双端被堵规则','Five or more wins':'五子或以上即胜','Five in a row wins unless BOTH ends are blocked by the opponent (board edges do not block).':'五子连珠即胜，除非两端都被对手堵住（棋盘边缘不算堵）。','Five or more in a row wins.':'连成五子或以上即胜。',
+'Invalid FEN':'FEN 无效','Both generals are required.':'双方的将/帅都必须存在。','PGN copied.':'已复制 PGN。','Could not copy; use Download instead.':'无法复制，请使用下载。','Could not copy; use Download game instead.':'无法复制，请使用“下载棋谱”。','Game copied to the clipboard.':'棋谱已复制到剪贴板。',
+'Reviewing an earlier position. Press "Back to game" to continue.':'正在查看之前的局面。点“返回对局”继续。',
+'You are watching this game.':'你正在观战。','Waiting for your opponent to join.':'等待对手加入。','The game is over.':'对局已结束。','Wait for your opponent to move.':'请等待对手走子。',
+'The engine is thinking… tap again once it has moved.':'电脑正在思考…走完后请再点一次。','The AI is thinking… tap again once it has moved.':'电脑正在思考…走完后请再点一次。','This piece has no legal moves.':'这个棋子没有合法着法。',
+'This piece cannot get your general out of check.':'这个棋子无法解除将军。','This piece has no legal moves (moving it would expose your general, or it is blocked).':'这个棋子没有合法着法（走动会让帅/将被将，或被挡住）。',
+'Your general is in check! You must capture the attacker, block the attack, or move the general.':'你的将/帅被将军了！必须吃掉攻击子、挡住攻击或移动将/帅。','Illegal: that move would leave your general under attack (or facing the enemy general).':'不合法：这步会让你的将/帅被攻击（或与对方将帅对面）。',
+'Draw: stalemate':'和棋：无子可动','Draw: the same position occurred 3 times':'和棋：同一局面出现 3 次','Draw: insufficient material':'和棋：子力不足','Draw: 50 moves without a capture or pawn move':'和棋：50 步内无吃子和兵动','Draw: the board is full':'和棋：棋盘已满',
+'Choose a piece in the palette first, then tap an empty point.':'请先在棋子栏选一个棋子，再点空位。','Cannot shift further':'无法再平移',
+'Offline: playing and photo scanning on this device still work; only the AI fallback needs a connection.':'离线：在本机仍可对弈和识别照片；只有 AI 备用识别需要网络。',
+'Detecting pieces…':'正在识别棋子…','Re-read by AI. Check the board, then press Play.':'AI 已重新识别。请检查棋盘后点“开始”。','Scanned. Fix any mistakes, then press Play.':'已识别。如有错误请修正，然后点“开始”。','Scanned, but some rows looked wrong and were repaired. Check the board carefully, fix mistakes, then press Play.':'已识别，但部分行似乎有误并已自动修复。请仔细检查并修正，然后点“开始”。',
+'Asking Gemini to read the pieces (up to ~30s)…':'正在请 Gemini 识别棋子（最长约 30 秒）…','Saved corrections cleared.':'已清除保存的修正。','Unsure piece: what is it?':'不确定的棋子：它是什么？','Change this piece to:':'将此棋子改为：','Use palette piece':'使用所选棋子','Teach the app (only if the new piece is right)':'教会应用（仅在新棋子正确时）','Re-read with AI':'用 AI 重新识别','Shift all: ':'整体平移：',
+'Every piece except the generals starts face-down (shown as ?). A face-down piece moves like the piece that normally starts on that point, then turns over and moves as what it really is. Nobody knows what a face-down piece is until it moves or is captured.':'除将帅外，所有棋子都是暗子（显示为 ?）。暗子先按其所在位置的原始棋子走法移动，走后翻开，之后按真实身份行棋。在暗子走动或被吃之前，没人知道它是什么。',
+' · face-down pieces left: ':' · 剩余暗子：',
+'Rook':'车','Horse':'马','Elephant':'象','Advisor':'士','Cannon':'炮','Soldier':'兵','General':'将','Beginner':'入门','Easy':'简单','Medium':'中等','Hard':'困难','Expert (~4s)':'高手（约 4 秒）','Master (~10s)':'大师（约 10 秒）',
+'Connecting…':'正在连接…','Cannot open this room':'无法打开该房间','This room does not exist or has expired. Ask your friend for a new link.':'该房间不存在或已过期。请向朋友要一个新链接。',
+'The online server is not set up yet: run supabase/schema.sql in the Supabase SQL Editor (see README).':'在线服务器尚未设置：请在 Supabase SQL Editor 中运行 supabase/schema.sql（见 README）。',
+'Waiting for your opponent… send them the link':'等待对手…请把链接发给他','Copied ✓':'已复制 ✓','Copy link':'复制链接','Share':'分享','Copy':'复制','Copy this link:':'复制此链接：','Play with me':'来和我下棋','Waiting…':'等待中…',
+'Waiting for your opponent. Send them this link:':'等待对手。请把此链接发给他：','Opponent offers a draw':'对手提议和棋','Accept':'同意','Decline':'拒绝','Draw offered… waiting for an answer':'已提议和棋…等待回复','Offer draw':'提议和棋','Resign':'认输','Confirm resign':'确认认输','Join rematch':'加入再战','Rematch (swap sides)':'再战（交换先后手）','Rematch':'再战',
+'You are watching. ':'你正在观战。','Opponent seems offline. ':'对手似乎已离线。','copy invite link':'复制邀请链接','link copied':'链接已复制','Draw':'和棋','Guest':'游客',' (you)':'（你）','you':'你','offline':'离线','Joining room ':'正在加入房间 ',' (test mode)':'（测试模式）',
+'Play online with a friend':'和朋友在线对弈','Play a friend online: no sign-up. Create a room, send the link, play live.':'与朋友在线对弈：无需注册。创建房间，发送链接，实时对局。',' (test mode: same browser only)':'（测试模式：仅限同一浏览器）',
+'Your name':'你的名字','Time per player':'每方用时','No clock':'不计时','3 min':'3 分钟','5 min':'5 分钟','10 min':'10 分钟','15 min':'15 分钟','You play':'你执','Board':'棋盘','Create room':'创建房间','Creating…':'正在创建…','Have a link or code?':'有链接或房间码？','paste link or 8-character code':'粘贴链接或 8 位房间码','Join':'加入','Paste a room link or the 8-character code.':'请粘贴房间链接或 8 位房间码。',
+'Red (moves first)':'红方（先手）','White (moves first)':'白方（先手）','X (moves first)':'X（先手）','Red (first)':'红方（先手）','X (first)':'X（先手）',
+'Language':'语言','Error (tap to hide): ':'错误（点击隐藏）：','Build':'版本',' · by White: ':' · 白方吃子：',' of ':' / ','Reviewing move ':'正在查看第 ',". Arrow keys ◀ ▶ step through the game.":'。用 ◀ ▶ 方向键浏览棋局。',' king is in check!':' 被将军！',' general is in check!':' 被将军！','. Check your connection and reload.':'。请检查网络后刷新。',' board':' 棋盘',
+};
+const RULES_ZH=[
+ [/^(Draw|You win|You lose) — (.+)$/,(m,a,b)=>`${ZH[a]||a} — ${rz(b)}`],
+ [/^(.+) wins — (.+)$/,(m,a,b)=>`${nz(a)}获胜 — ${rz(b)}`],
+ [/^(You|Engine|AI) \((.+)\) to move$/,(m,w,a)=>`${w==='You'?'你':'电脑'}（${nz(a)}）走`],
+ [/^(.+) to move$/,(m,a)=>`${nz(a)}走`],[/^(.+) wins!$/,(m,a)=>`${nz(a)}获胜！`],
+ [/^You \((.+)\)$/,(m,a)=>`你（${nz(a)}）`],[/^Engine \((.+)\)$/,(m,a)=>`电脑（${nz(a)}）`],[/^AI \((.+)\)$/,(m,a)=>`电脑（${nz(a)}）`],
+ [/^Checkmate! (.+) wins$/,(m,a)=>`将死！${nz(a)}获胜`],[/^(.+) has no legal moves: (.+) wins$/,(m,a,b)=>`${nz(a)}无子可动：${nz(b)}获胜`],
+ [/^You win! 🎉$/,()=>'你赢了！🎉'],[/^The AI wins$/,()=>'电脑获胜'],[/^(.+) — five in a row$/,(m,a)=>`${tr(a)} — 五子连珠`],
+ [/^Engine: depth (\d+)(.*)$/,(m,d,r)=>`电脑：深度 ${d}${r.replace(', eval ','，评分 ').replace('mate in ','杀棋步数 ')}`],
+ [/^Engine searched (\d+) moves deep in ([\d.]+)s$/,(m,d,s)=>`电脑搜索了 ${d} 步，用时 ${s} 秒`],[/^AI looked (\d+) moves ahead in ([\d.]+)s$/,(m,d,s)=>`电脑向前看了 ${d} 步，用时 ${s} 秒`],
+ [/^Engine tried (\d+) possible deals of the hidden pieces in ([\d.]+)s$/,(m,d,s)=>`电脑在 ${s} 秒内尝试了 ${d} 种暗子分配`],
+ [/^(The engine failed|The AI failed|Scan failed|AI re-read failed): (.*)$/,(m,a,b)=>({'The engine failed':'电脑出错','The AI failed':'电脑出错','Scan failed':'识别失败','AI re-read failed':'AI 重新识别失败'})[a]+'：'+b],
+ [/^The engine could not be loaded \((.*)$/,(m,a)=>`无法加载引擎（${a}`],
+ [/^(Red|Black) turned over (a|an) (.+)$/,(m,s,_a,p)=>`${nz(s)}翻出了${nz(p)}`],
+ [/^Recognised (\d+) pieces on this device in ([\d.]+)s\.(.*)$/,(m,n,s,r)=>`已在本机识别 ${n} 个棋子，用时 ${s} 秒。${r?tr(r):''}`],
+ [/^Could not read the board on this device \(([\d.]+)s\)\. Trying AI scan, up to ~30s…$/,(m,s)=>`本机无法识别棋盘（${s} 秒）。正在尝试 AI 识别，最长约 30 秒…`],
+ [/^Saved (\d+) corrections?( on this device\..*)$/,(m,n)=>`已在本机保存 ${n} 条修正。用“忘记已保存的修正”可撤销。`],
+ [/^(.*)(Easy|Medium|Hard|Expert|Master) \((.*)\)$/,(m,p,l,r)=>`${p}${nz(l)}（${r.replace('full strength','全力')}）`],
+ [/^(.*) piece\(s\) could not be read\.$/,(m,n)=>`${n} 个棋子无法识别。`],
+ [/^👁 (\d+) watching · $/,(m,n)=>`👁 ${n} 人观战 · `],
+ [/^Captured by (Black|White|Red): (.*)$/,(m,s,r)=>`${nz(s)}已吃：${r}`],
+ [/^Captured by Black: $/,()=>'黑方已吃：'],
+];
+const nz=s=>ZH[s]||s;
+function rz(b){return ({'checkmate':'将死','resignation':'认输','time ran out':'超时','agreement':'同意和棋','five in a row':'五子连珠','board full':'棋盘已满','stalemate':'无子可动','rule':'按规则','repetition':'重复局面','insufficient material':'子力不足','the rules of the game':'按棋规'})[b]||b}
+const DICT={vi:VI,zh:ZH},RULES={vi:RULES_VI,zh:RULES_ZH};
 export function tr(s){
   if(lang==='en'||typeof s!=='string'||!s)return s;
-  if(Object.prototype.hasOwnProperty.call(VI,s))return VI[s];
-  for(const [re,fn] of RULES){const m=s.match(re);if(m)return fn(...m)}
+  const D=DICT[lang];if(!D)return s;
+  if(Object.prototype.hasOwnProperty.call(D,s))return D[s];
+  for(const [re,fn] of RULES[lang]){const m=s.match(re);if(m)return fn(...m)}
   return s}
 export const t=tr;

@@ -55,7 +55,7 @@ export default function CaroGame({onHome,online}){
     </svg></div>
     <div className="panel">
       <div className="row"><button onClick={onHome}>{t('← All games')}</button></div>
-      <h2 style={{margin:0}}>{t('Cờ Caro · Gomoku')}</h2><div className="msg">{t(status)}</div>
+      <h2 style={{margin:0}}>{t('Gomoku (Five in a Row)')}</h2><div className="msg">{t(status)}</div>
       {online&&online.bar}{note&&<div className="note">{t(note)}</div>}
       <div className="note" style={{color:'#bbb'}}>{t('Move ')}{moves.length}{last?` · last: ${String.fromCharCode(97+last.i%N)}${N-((last.i/N)|0)} by ${name(last.p)}`:''}</div>
       {!online&&<div className="row"><button className={ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);set('vs',setVs,'ai')}}>{t('vs AI')}</button><button className={!ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);set('vs',setVs,'two')}}>{t('2 players')}</button><button className={showOn?'on':''} onClick={()=>setShowOn(true)}>{t('Online')}</button></div>}

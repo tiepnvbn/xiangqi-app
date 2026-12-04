@@ -88,7 +88,7 @@ export default function ChessGame({onHome,online}){
     </svg></div>
     <div className="panel">
       <div className="row"><button onClick={onHome}>{t('← All games')}</button></div>
-      <h2 style={{margin:0}}>{t('Cờ Vua · Chess')}</h2><div className="msg">{t(status)}</div>
+      <h2 style={{margin:0}}>{t('Chess')}</h2><div className="msg">{t(status)}</div>
       {online&&online.bar}
       {view!==null&&<div className="note">{t('Reviewing move ')}{view}{t(' of ')}{n}{t('. Arrow keys ◀ ▶ step through the game.')}</div>}
       {inChk&&!game.isCheckmate()&&<div className="warn">⚠ {name(shown.turn())}{t(' king is in check!')}</div>}

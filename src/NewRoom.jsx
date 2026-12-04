@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {t,useLang} from './i18n.js';
 import {transport,isMock} from './online/transport.js';
 import {playerName,setPlayerName,saveToken} from './online/useRoom.js';
-const GAMES={xiangqi:{title:'Cờ tướng · Xiangqi',sides:['Red (moves first)','Black']},chess:{title:'Cờ vua · Chess',sides:['White (moves first)','Black']},caro:{title:'Cờ caro · Gomoku',sides:['X (moves first)','O']}};
+const GAMES={xiangqi:{title:'Xiangqi',sides:['Red (moves first)','Black']},chess:{title:'Chess',sides:['White (moves first)','Black']},caro:{title:'Gomoku (Five in a Row)',sides:['X (moves first)','O']}};
 const TIMES=[[0,'No clock'],[180000,'3 min'],[300000,'5 min'],[600000,'10 min'],[900000,'15 min']];
 // Reusable panel: used inline inside each game (mode "Online") and by the #/new/<game> page.
 export function OnlineSetup({game,onGo}){
@@ -29,5 +29,5 @@ export default function NewRoom({game:g0,onHome,onGo}){
   const [game,setGame]=useState(GAMES[g0]?g0:'chess');
   return <div className="hub"><header><h1>{t('Play online with a friend')}</h1></header>
     <div className="card" style={{display:'block',maxWidth:560}}>
-      <div className="row"><select value={game} onChange={e=>setGame(e.target.value)}>{Object.entries(GAMES).map(([k,v])=><option key={k} value={k}>{v.title}</option>)}</select><button onClick={onHome}>{t('← All games')}</button></div>
+      <div className="row"><select value={game} onChange={e=>setGame(e.target.value)}>{Object.entries(GAMES).map(([k,v])=><option key={k} value={k}>{t(v.title)}</option>)}</select><button onClick={onHome}>{t('← All games')}</button></div>
       <OnlineSetup key={game} game={game} onGo={onGo}/></div></div>}
