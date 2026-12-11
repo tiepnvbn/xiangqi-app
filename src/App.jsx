@@ -167,7 +167,7 @@ export default function App({game='std',onHome,online:onl}){
         <div className="row"><button onClick={copyMoves}>{t('Copy moves')}</button><button onClick={downloadGame}>{t('Download game')}</button></div></>}
       {mode==='edit'&&<>
         {fix!==null&&b[fix]&&(()=>{const inf=scanInfo.current&&scanInfo.current[fix],isRed=b[fix]===b[fix].toUpperCase(),order=[...new Set([...(inf?[inf.cls,...inf.alts]:[]),...'KABNRCP'])];
-          return <div className="fixbox"><div className="note">{inf&&flags.includes(fix)?'Unsure piece: what is it?':'Change this piece to:'}</div>
+          return <div className="fixbox"><div className="note">{t(inf&&flags.includes(fix)?'Unsure piece: what is it?':'Change this piece to:')}</div>
             <div className="row">{order.map(c=><button key={c} className={b[fix].toUpperCase()===c?'on':''} onClick={()=>applyFix(c)}>{glyph(isRed?c:c.toLowerCase())}</button>)}</div>
             <div className="row"><button disabled={!pal||pal==='x'} onClick={()=>applyFix('pal')}>{t('Use palette piece')}</button><button onClick={()=>applyFix('x')}>{t('Remove')}</button><button onClick={()=>setFix(null)}>{t('Cancel')}</button></div></div>})()}
         {corr.length>0&&<div className="fixbox"><div className="note">{t('You changed: ')}{corr.map(c=>glyph(b[c.cell]===b[c.cell].toUpperCase()?c.from:c.from.toLowerCase())+' → '+glyph(b[c.cell])).join('   ')}</div>

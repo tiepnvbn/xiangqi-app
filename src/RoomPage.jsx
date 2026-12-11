@@ -5,8 +5,9 @@ import OnlineBar,{roomUrl} from './online/OnlineBar.jsx';
 import {isMock} from './online/transport.js';
 import App from './App.jsx';
 import ChessGame from './ChessGame.jsx';
+import GoGame from './GoGame.jsx';
 import CaroGame from './CaroGame.jsx';
-const LABELS={xiangqi:['Red (first)','Black'],chess:['White','Black'],caro:['X (first)','O']};
+const LABELS={xiangqi:['Red (first)','Black'],chess:['White','Black'],caro:['X (first)','O'],go:['Black (first)','White']};
 const Msg=({children,onHome})=><div className="hub"><div className="card" style={{display:'block'}}>{children}<div className="row" style={{marginTop:14}}><button onClick={onHome}>{t('← All games')}</button></div></div></div>;
 // Sticky strip shown to the room creator while nobody has joined yet, so the invite link is the first thing on a phone screen.
 function WaitBar({room}){
@@ -27,5 +28,5 @@ export default function RoomPage({id,onHome,onGo}){
     send:r.actions.send,report:r.actions.report,
     bar:<OnlineBar room={room} seat={seat} presence={r.presence} actions={r.actions} now={r.now} getToken={r.token} applyRoom={r.applyRoom} both={r.both} labels={labels} onGo={onGo}/>};
   const props={key:id,online,onHome};
-  const g=room.game==='chess'?<ChessGame {...props}/>:room.game==='caro'?<CaroGame {...props}/>:<App {...props} game="std"/>;
+  const g=room.game==='chess'?<ChessGame {...props}/>:room.game==='caro'?<CaroGame {...props}/>:room.game==='go'?<GoGame {...props}/>:<App {...props} game="std"/>;
   return <>{!r.both&&room.result===null&&seat>=0&&<WaitBar room={room}/>}{g}</>}

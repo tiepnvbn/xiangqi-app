@@ -18,7 +18,7 @@ const own=(x,t)=>{if(seatOf(x,t)!==x.room.owner_seat)E('not_owner')};
 export const mockTransport={
   name:'mock',
   async createRoom({game,config,baseMs,seat,name}){const d=load();let id;do id=rid();while(d[id]);const s=seat===0||seat===1?seat:(Math.random()<.5?0:1),t=tok();
-    if(!['xiangqi','chess','caro'].includes(game))E('bad_game');if(baseMs<0||baseMs>10800000)E('bad_clock');
+    if(!['xiangqi','chess','caro','go'].includes(game))E('bad_game');if(baseMs<0||baseMs>10800000)E('bad_clock');
     const room={id,game,config:config||{},moves:[],ply:0,players:s===0?[nameOf(name),null]:[null,nameOf(name)],seated:s===0?[true,false]:[false,true],result:null,reason:null,base_ms:baseMs||0,time_left:[baseMs||0,baseMs||0],last_move_at:null,draw_offer:-1,rematch:null,created_at:new Date().toISOString(),owner_seat:s,guest_chat:'off',chat_keep_days:3,chat_muted:[false,false]};
     d[id]={room,tokens:s===0?[t,null]:[null,t],messages:[],grants:{},nextMsg:1};put(d,id,room);return{room,seat:s,token:t}},
   async joinRoom({id,token,name}){const d=load(),x=get(d,id),r={...x.room};let seat=-1,t=null;

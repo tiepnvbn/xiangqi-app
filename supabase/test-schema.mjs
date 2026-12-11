@@ -81,7 +81,7 @@ const live=await call('create_room',['chess','{}',0,0,'L']);await call('join_roo
 ok('rematch refused for an unfinished game',(await err('set_rematch',[live.room.id,live.token,'abcdef01']))==='game_not_over');
 ok('only the first rematch link sticks',(await call('set_rematch',[u.room.id,u.token,'11111111'])).rematch==='abcdef01');
 // validation
-ok('unknown game refused',(await err('create_room',['go','{}',0,0,'x']))==='bad_game');
+ok('unknown game refused',(await err('create_room',['shogi','{}',0,0,'x']))==='bad_game');
 ok('absurd clock refused',(await err('create_room',['chess','{}',99999999,0,'x']))==='bad_clock');
 ok('missing room reported',(await err('join_room',['nope',null,'x']))==='no_room');
 ok('name is trimmed to 24 chars',(await call('create_room',['chess','{}',0,0,'n'.repeat(60)])).room.players[0].length===24);
@@ -101,6 +101,7 @@ ok('chat: invited player is auto-allowed',(await call('send_room_message',[id,b.
  ok('chat: legacy room -> both players are owners',(await call('chat_status',[L.room.id,L.token,null])).role==='owner'&&(await call('chat_status',[L.room.id,Lb.token,null])).role==='owner');
  ok('chat: legacy room -> either player can change guest chat, a guest cannot',(await call('set_guest_chat',[L.room.id,Lb.token,'ask'])).guest_chat==='ask'&&(await err('set_guest_chat',[L.room.id,null,'on']))==='not_owner');
  ok('chat: legacy room -> a player cannot mute themselves but can mute the other',(await err('mute_seat',[L.room.id,L.token,0,true]))===null&&(await err('mute_seat',[L.room.id,L.token,1,true]))==='bad_seat');}
+ok('go rooms can be created',(await call('create_room',['go','{"n":9,"komi":7}',0,0,'Gina'])).room.game==='go'&&(await err('create_room',['shogi','{}',0,0,'X']))==='bad_game');
 ok('chat: free text from a player works, trimmed and controls removed',(await call('send_room_message',[id,a.token,null,'Alice','text','  hi\nthere  '])).body==='hi there');
 await q(`update room_messages set created_at = now() - interval '5 seconds' where seat = 0`);
 ok('chat: empty / 201-char text refused',(await err('send_room_message',[id,a.token,null,'Alice','text','   ']))==='bad_message'&&(await err('send_room_message',[id,a.token,null,'Alice','text','x'.repeat(201)]))==='bad_message');

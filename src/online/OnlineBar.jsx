@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {t,useLang} from '../i18n.js';
 import ChatPanel from './ChatPanel.jsx';
 const fmt=ms=>{ms=Math.max(0,Math.ceil(ms/1000));const m=Math.floor(ms/60),s=ms%60;return m+':'+String(s).padStart(2,'0')};
-const REASON={checkmate:'checkmate',stalemate:'stalemate',timeout:'time ran out',resign:'resignation',agreement:'agreement',rule:'the rules of the game',repetition:'repetition',five:'five in a row',draw:'the rules of the game'};
+const REASON={checkmate:'checkmate',stalemate:'stalemate',timeout:'time ran out',resign:'resignation',agreement:'agreement',rule:'the rules of the game',repetition:'repetition',five:'five in a row',score:'score',draw:'the rules of the game'};
 export const roomUrl=(game,id)=>{try{return location.origin+location.pathname+'#/room/'+game+'/'+id}catch(e){return''}};
 // Everything about the match that is not the board: players, clocks, invite link, resign / draw / rematch, result.
 export default function OnlineBar({room,seat,presence,actions,now,getToken,applyRoom,both,labels,onGo}){

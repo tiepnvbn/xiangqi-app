@@ -137,3 +137,10 @@ Quick reactions and typed messages (max 200 characters) in online rooms, with a 
 
 ### Testing without a server
 `npm test` runs the SQL against an in-browser Postgres (PGlite). Add `?mock=1` to the URL to run rooms across tabs of one browser with no server.
+
+## Go (Cờ vây)
+
+- Rules in `src/go.js` (captures, no suicide, positional superko, area scoring with komi); 9×9, 13×13, 19×19.
+- AI in `src/goAI.js`: Monte-Carlo tree search with random playouts and a small tactics layer. Levels Beginner → Expert (~10 s). It is decent on 9×9 and noticeably weaker on 13×13 / 19×19 (a proper strong engine such as KataGo needs a server or a large neural net).
+- Local games have a scoring phase: tap dead groups, then confirm. **Online games count every stone left on the board as alive**, so capture dead stones before passing.
+- Online Go needs the updated `supabase/schema.sql` (the `rooms_game_check` constraint now allows `go`). Re-run it in the Supabase SQL Editor.

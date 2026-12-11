@@ -6,6 +6,7 @@ import CaroGame from './CaroGame.jsx';
 import RoomPage from './RoomPage.jsx';
 import NewRoom from './NewRoom.jsx';
 import ChessGame from './ChessGame.jsx';
+import GoGame from './GoGame.jsx';
 const read=()=>(typeof location==='undefined'?'':location.hash.replace(/^#\/?/,''));
 // Hand-drawn icons (no external images, no text characters)
 const Disc=({cx,cy,r=15,fill,ring,children})=><g><circle cx={cx} cy={cy} r={r} fill={fill} stroke={ring} strokeWidth="3"/><circle cx={cx} cy={cy} r={r-5} fill="none" stroke={ring} strokeWidth="1.5" opacity=".7"/>{children}</g>;
@@ -23,6 +24,9 @@ const ICONS={
     <g stroke="#9a8c6a" strokeWidth="1.5">{[1,2,3,4].map(k=><g key={k}><path d={`M12 ${12+k*14.4}H84`}/><path d={`M${12+k*14.4} 12V84`}/></g>)}</g>
     <g stroke="#d33" strokeWidth="5" strokeLinecap="round">{[0,1,2].map(k=><path key={k} d={`M${18+k*24} ${18+k*24}l10 10m0-10l-10 10`}/>)}</g>
     <g fill="none" stroke="#2e86de" strokeWidth="5"><circle cx="71" cy="25" r="6"/><circle cx="25" cy="71" r="6"/><circle cx="47" cy="71" r="6"/></g></svg>};
+ICONS.go=()=><svg viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height="96" rx="18" fill="#dcb35c"/>
+    <g stroke="#6b4e1e" strokeWidth="1.5">{[0,1,2,3,4].map(k=><g key={k}><path d={`M14 ${14+k*17}H82`}/><path d={`M${14+k*17} 14V82`}/></g>)}</g>
+    <circle cx="31" cy="31" r="9" fill="#1b1b1b"/><circle cx="48" cy="48" r="9" fill="#f6f4ee" stroke="#777" strokeWidth="1.5"/><circle cx="65" cy="31" r="9" fill="#f6f4ee" stroke="#777" strokeWidth="1.5"/><circle cx="48" cy="65" r="9" fill="#1b1b1b"/><circle cx="65" cy="65" r="9" fill="#1b1b1b"/></svg>;
 export default function Hub(){
   useLang();
   const [route,setRoute]=useState(read);
@@ -35,6 +39,7 @@ export default function Hub(){
   if(route==='jieqi')return <App key="up" game="up" onHome={()=>go('')}/>;
   if(route==='chess')return <ChessGame onHome={()=>go('')}/>;
   if(route==='caro')return <CaroGame onHome={()=>go('')}/>;
+  if(route==='go')return <GoGame onHome={()=>go('')}/>;
   return <main className="hub"><header><h1>{t('Board Games')}</h1><p>{t('Pick a game. Everything runs on your device and works offline.')}</p></header>
     <div className="cards">{GAMES.map(g=>{const Icon=ICONS[g.id];return <a key={g.id} className="card" href={'#/'+g.id} style={{'--accent':g.color}}>
       <div className="ico"><Icon/></div><div className="ct"><h2>{t(g.title)}</h2><div className="sub">{t(g.sub)}</div><p>{t(g.desc)}</p>

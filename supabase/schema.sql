@@ -7,7 +7,7 @@
 
 create table if not exists public.rooms (
   id           text primary key,
-  game         text not null check (game in ('xiangqi','chess','caro')),
+  game         text not null check (game in ('xiangqi','chess','caro','go')),
   config       jsonb not null default '{}',
   moves        jsonb not null default '[]',               -- list of move strings, first mover = seat 0
   ply          int  not null default 0,
@@ -27,6 +27,10 @@ create table if not exists public.room_secrets (
   room_id text primary key references public.rooms(id) on delete cascade,
   tokens  text[] not null default array[null,null]::text[]
 );
+-- Go was added after the first release: widen the allowed game list on existing databases
+alter table public.rooms drop constraint if exists rooms_game_check;
+alter table public.rooms add constraint rooms_game_check check (game in ('xiangqi','chess','caro','go'));
+
 -- Chat settings (added later; safe on existing databases)
 alter table public.rooms add column if not exists owner_seat int;      -- null = creator unknown (rooms made before chat): both players may moderate
 do $$ begin
@@ -85,7 +89,7 @@ create or replace function public.create_room(p_game text, p_config jsonb, p_bas
 language plpgsql security definer set search_path = public as $$
 declare rid text; tok text; s int; nm text; r rooms;
 begin
-  if p_game not in ('xiangqi','chess','caro') then raise exception 'bad_game'; end if;
+  if p_game not in ('xiangqi','chess','caro','go') then raise exception 'bad_game'; end if;
   if p_base_ms is null or p_base_ms < 0 or p_base_ms > 10800000 then raise exception 'bad_clock'; end if;
   if length(coalesce(p_config,'{}'::jsonb)::text) > 500 then raise exception 'bad_config'; end if;
   nm := left(coalesce(nullif(trim(p_name),''),'Guest'),24);
