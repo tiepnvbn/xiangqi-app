@@ -102,6 +102,8 @@ const VI={
 "Saving is not set up yet: run supabase/schema.sql again.":"Chức năng lưu chưa được cài: hãy chạy lại supabase/schema.sql.",
 "We sent you an email. Open the link in it to finish creating your account, then sign in.":"Chúng tôi đã gửi email cho bạn. Mở liên kết trong email để hoàn tất tạo tài khoản, rồi đăng nhập.",
 "If this email has an account, we sent a link to reset the password.":"Nếu email này có tài khoản, chúng tôi đã gửi liên kết đặt lại mật khẩu.",
+"Privacy":"Quyền riêng tư",
+"Terms":"Điều khoản",
 };
 const nm=s=>VI[s]||s;
 const ord=(x)=>x;
@@ -208,6 +210,8 @@ const ZH={
 "Saving is not set up yet: run supabase/schema.sql again.":"保存功能尚未设置：请重新运行 supabase/schema.sql。",
 "We sent you an email. Open the link in it to finish creating your account, then sign in.":"我们已给你发送了邮件。打开邮件中的链接完成注册，然后登录。",
 "If this email has an account, we sent a link to reset the password.":"如果该邮箱已有账号，我们已发送重置密码的链接。",
+"Privacy":"隐私",
+"Terms":"条款",
 };
 const RULES_ZH=[
  [/^Komi ([\d.]+)$/,(m,a)=>`贴目 ${a}`],
