@@ -94,3 +94,5 @@ a.btn:hover{background:#4a4236}
 .acctform{display:flex;flex-direction:column;gap:8px}
 .saverow{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #3a342b}.saverow .st{flex:1;min-width:0}.saverow .st b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note.err{color:#ff8a80}.note.ok{color:#8fe08f}button.danger{background:#a33;color:#fff}
+.legal{max-width:720px;padding-bottom:80px}.legal a{color:#e8b04a}.legal .back{display:inline-block;margin-bottom:10px}.legal h2{font-size:20px;margin:22px 0 6px}.legal li,.legal p{line-height:1.55}
+.ver a{color:inherit}
