@@ -7,6 +7,9 @@ const q=async(sql,p=[])=>(await db.query(sql,p)).rows;
 const call=async(fn,args)=>{const ph=args.map((_,i)=>`$${i+1}`).join(',');return(await q(`select public.${fn}(${ph}) as r`,args))[0].r};
 const err=async(fn,args)=>{try{await call(fn,args);return null}catch(e){return e.message}};
 const sql=readFileSync(new URL('./schema.sql',import.meta.url),'utf8');
+// stand-ins for Supabase Auth (the real schema 'auth' exists on Supabase)
+await db.exec(`create schema if not exists auth; create table if not exists auth.users(id uuid primary key default gen_random_uuid(), email text);
+  create or replace function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('test.uid', true), '')::uuid $$;`);
 await db.exec(sql);await db.exec(sql);ok('schema runs twice without error',true);
 
 // create + join
@@ -145,6 +148,34 @@ ok('cleanup_chat removes only messages older than the room retention',(await q('
 const mid=(await q('select min(id) as i from room_messages where room_id=$1',[id]))[0].i;
 ok('owner can delete a message; others cannot',(await err('delete_message',[id,b.token,mid]))==='not_owner'&&(await call('delete_message',[id,a.token,mid])).ok===true);
 ok('chat on an unknown room fails',(await err('send_room_message',['zzzzzzzz',a.token,null,'A','preset','hello']))==='no_room');
+
+// ---- accounts: saved games
+const U1='11111111-1111-1111-1111-111111111111',U2='22222222-2222-2222-2222-222222222222';
+await q(`insert into auth.users(id,email) values ($1,'a@x.io'),($2,'b@x.io')`,[U1,U2]);
+const as=async u=>{await q(`select set_config('test.uid',$1,false)`,[u||''])};
+await as(null);
+ok('saving needs sign-in',(await err('save_game',[null,'go','t','{"a":1}']))==='not_signed_in');
+await as(U1);
+const s1=await call('save_game',[null,'go','  My\u0001 game ','{"moves":[1,2]}']);
+ok('save returns a row without the data',s1.id&&s1.title==='My game'&&s1.data===undefined,JSON.stringify(s1));
+ok('unknown game refused',(await err('save_game',[null,'shogi','t','{}']))==='bad_game');
+ok('non-object data refused',(await err('save_game',[null,'go','t','[1]']))==='bad_data');
+ok('oversized data refused',(await err('save_game',[null,'go','t',JSON.stringify({x:'a'.repeat(210000)})]))==='bad_data');
+const s2=await call('save_game',[s1.id,'go','Renamed','{"moves":[1,2,3]}']);
+ok('saving with your own id overwrites',s2.id===s1.id&&s2.title==='Renamed'&&(await q('select count(*)::int n from saved_games where user_id=$1',[U1]))[0].n===1);
+await as(U2);
+const s3=await call('save_game',[s1.id,'go','Hijack','{"x":1}']);
+ok("another user cannot overwrite your save (a new one is made)",s3.id!==s1.id&&(await q('select title from saved_games where id=$1',[s1.id]))[0].title==='Renamed');
+await call('delete_saved_game',[s1.id]);
+ok("another user cannot delete your save",(await q('select count(*)::int n from saved_games where id=$1',[s1.id]))[0].n===1);
+await as(U1);
+for(let k=0;k<49;k++)await call('save_game',[null,'chess','g'+k,'{}']);
+ok('51st save is refused',(await err('save_game',[null,'chess','x','{}']))==='too_many_saves');
+await call('delete_saved_game',[s1.id]);
+ok('owner can delete a save',(await q('select count(*)::int n from saved_games where id=$1',[s1.id]))[0].n===0);
+await call('delete_my_account',[]);
+ok('deleting the account removes its saves',(await q('select count(*)::int n from saved_games where user_id=$1',[U1]))[0].n===0&&(await q('select count(*)::int n from saved_games where user_id=$1',[U2]))[0].n===1);
+await as(null);
 
 ok('cleanup removes only stale rooms',await (async()=>{await q(`update rooms set updated_at = now() - interval '8 days' where id=$1`,[id]);const n=(await q('select public.cleanup_rooms() as n'))[0].n;return n===1})());
 console.log(bad?bad+' FAILED':'all SQL tests passed');process.exit(bad?1:0);

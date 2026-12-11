@@ -22,3 +22,5 @@
 - Online results are client-trusted (friendly play only)
 - Supabase free tier pauses after ~1 week idle
 - GPL-3.0 Stockfish: keep source available and attribute
+
+- Go (005) and optional accounts + saved games (006) are implemented. Needs live testing against real Supabase Auth (sign-up email, redirect URLs).

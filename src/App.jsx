@@ -7,6 +7,11 @@ import {makeHost} from './engineHost.js';
 import {newGame,legalUp,pseudoUp,applyUp,inCheckUp,checkersUp,kingSq,outcomeUp,unseen,FULL} from './jieqi.js';
 import TPL from './templates.json';
 import {OnlineSetup} from './NewRoom.jsx';
+import {consumeLoad} from './account/store.js';
+import {SaveButton} from './account/AccountUI.jsx';
+// compact save format: board as 90 chars ('.' = empty), face-down flags as 90 x 0/1
+const encB=(b,h)=>({b:b.map(c=>c||'.').join(''),h:h?h.map(x=>x?1:0).join(''):''});
+const decB=o=>{if(!o||typeof o.b!=='string'||o.b.length!==90)return null;return{b:o.b.split('').map(c=>c==='.'?'':c),hid:typeof o.h==='string'&&o.h.length===90?o.h.split('').map(c=>c==='1'):Array(90).fill(false)}};
 const TP=decodeTemplates(TPL);
 const GR={r:'車',n:'馬',b:'相',a:'仕',k:'帥',c:'炮',p:'兵'},GB={r:'車',n:'馬',b:'象',a:'士',k:'將',c:'砲',p:'卒'};
 const glyph=p=>(red(p)?GR:GB)[p.toLowerCase()];
@@ -29,15 +34,19 @@ function UpInfo({b,hid}){
   return <div className="fixbox"><div className="note">{t('Every piece except the generals starts face-down (shown as ?). A face-down piece moves like the piece that normally starts on that point, then turns over and moves as what it really is. Nobody knows what a face-down piece is until it moves or is captured.')}</div>{row('w')}{row('b')}</div>}
 export default function App({game='std',onHome,online:onl}){
   const [showOn,setShowOn]=useState(false);
-  const [g0]=useState(()=>game==='up'?newGame():null);
-  const [b,setB]=useState(()=>g0?g0.b:parse(START).b),[turn,setTurn]=useState('w'),[hist,setHist]=useState([]),[hid,setHid]=useState(()=>g0?g0.hid:NO_HID);
+  const [L]=useState(()=>onl?null:consumeLoad(game==='up'?'jieqi':'xiangqi'));
+  const D=useMemo(()=>{const d=L&&L.data&&typeof L.data==='object'?L.data:null,c=d&&decB(d);if(!c)return null;
+    const hs=[];for(const h of Array.isArray(d.hist)?d.hist.slice(0,800):[]){const x=decB(h);if(!x)return null;hs.push({b:x.b,hid:x.hid,turn:h.turn==='b'?'b':'w',last:Array.isArray(h.last)?h.last:null,cap:!!h.cap})}
+    return{b:c.b,hid:c.hid,turn:d.turn==='b'?'b':'w',hist:hs,last:Array.isArray(d.last)?d.last:null,cap:!!d.cap,vs:d.vs==='two'?'two':d.vs==='ai'?'ai':null,lv:Number.isInteger(d.lv)?Math.min(5,Math.max(0,d.lv)):null,human:d.human==='b'?'b':'w'}},[]);
+  const [g0]=useState(()=>game==='up'&&!D?newGame():null);
+  const [b,setB]=useState(()=>D?D.b:g0?g0.b:parse(START).b),[turn,setTurn]=useState(()=>D?D.turn:'w'),[hist,setHist]=useState(()=>D?D.hist:[]),[hid,setHid]=useState(()=>D?D.hid:g0?g0.hid:NO_HID);
   const variant=game;
   const up=variant==='up';
-  const [vsRaw,setVsRaw]=useState(()=>{try{return localStorage.getItem('vs_'+game)==='two'?'two':'ai'}catch(e){return'ai'}});
+  const [vsRaw,setVsRaw]=useState(()=>{if(D&&D.vs)return D.vs;try{return localStorage.getItem('vs_'+game)==='two'?'two':'ai'}catch(e){return'ai'}});
   const vs=onl?'two':vsRaw;
   const setVs=v=>{setVsRaw(v);try{localStorage.setItem('vs_'+game,v)}catch(e){}};
-  const [sel,setSel]=useState(null),[mode,setMode]=useState('play'),[lv,setLv]=useState(3),[human,setHuman]=useState('w');
-  const [flags,setFlags]=useState([]),[fix,setFix]=useState(null),[userT,setUserT]=useState(()=>decodeTemplates(loadUserTemplates(),true)),[hasDet,setHasDet]=useState(false),[view,setView]=useState(null),[flip,setFlip]=useState(false),[online,setOnline]=useState(typeof navigator==='undefined'?true:navigator.onLine),[last,setLast]=useState(null),[cap,setCap]=useState(false),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[pal,setPal]=useState(null),[learnedCells,setLearnedCells]=useState([]),[fen,setFen]=useState(''),[msg,setMsg]=useState('');
+  const [sel,setSel]=useState(null),[mode,setMode]=useState('play'),[lv,setLv]=useState(()=>D&&D.lv!==null?D.lv:3),[human,setHuman]=useState(()=>D?D.human:'w');
+  const [flags,setFlags]=useState([]),[fix,setFix]=useState(null),[userT,setUserT]=useState(()=>decodeTemplates(loadUserTemplates(),true)),[hasDet,setHasDet]=useState(false),[view,setView]=useState(null),[flip,setFlip]=useState(false),[online,setOnline]=useState(typeof navigator==='undefined'?true:navigator.onLine),[last,setLast]=useState(()=>D?D.last:null),[cap,setCap]=useState(()=>D?D.cap:false),[note,setNote]=useState(''),[busy,setBusy]=useState(false),[pal,setPal]=useState(null),[learnedCells,setLearnedCells]=useState([]),[fen,setFen]=useState(''),[msg,setMsg]=useState('');
   const wk=useRef(),job=useRef(0),detRef=useRef(null),scanInfo=useRef(null),histRef=useRef(null);
   const ms=useMemo(()=>mode==='play'?(up?legalUp(b,hid,turn):legal(b,turn)):[],[b,hid,turn,mode,up]);
   const states=useMemo(()=>[...hist.map(h=>({b:h.b,hid:h.hid,turn:h.turn,last:h.last,cap:h.cap})),{b,hid,turn,last,cap}],[hist,b,hid,turn,last,cap]),tl=states;
@@ -157,7 +166,7 @@ export default function App({game='std',onHome,online:onl}){
       {!onl&&!up&&showOn&&<OnlineSetup game="xiangqi" onGo={(id,g)=>{location.hash='#/room/'+(g||'x')+'/'+id}}/>}
       {vs==='ai'&&!showOn&&<div className="row"><select value={lv} onChange={e=>setLv(+e.target.value)}>{LEVELS.map((l,i)=><option key={i} value={i}>{t(l)}</option>)}</select>
         <select value={human} onChange={e=>setHuman(e.target.value)}><option value="w">{t('You: Red')}</option><option value="b">{t('You: Black')}</option></select></div>}
-      <div className="row">{!onl&&<button onClick={undo}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!onl&&<button onClick={()=>startVariant(variant)}>{t('New game')}</button>}</div>
+      <div className="row">{!onl&&<button onClick={undo}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!onl&&<button onClick={()=>startVariant(variant)}>{t('New game')}</button>}{!onl&&mode==='play'&&<SaveButton game={up?'jieqi':'xiangqi'} slot={L&&L.id} getSave={()=>({title:`${t(up?'Jieqi':'Xiangqi')} · ${hist.length} ${t('moves')}`,data:{...encB(b,hid),turn,last,cap,vs:vsRaw,lv,human,hist:hist.map(h=>({...encB(h.b,h.hid),turn:h.turn,last:h.last,cap:!!h.cap}))}})}/>}</div>
       {up&&<UpInfo b={b} hid={hid}/>}
       {mode==='play'&&<><div className="hist" ref={histRef}>{mv.length===0&&<span className="note">{t('No moves yet')}</span>}
         {mv.map((t,i)=>{const first=states[0].turn,mover=i%2===0?first:first==='w'?'b':'w';

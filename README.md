@@ -144,3 +144,8 @@ Quick reactions and typed messages (max 200 characters) in online rooms, with a 
 - AI in `src/goAI.js`: Monte-Carlo tree search with random playouts and a small tactics layer. Levels Beginner → Expert (~10 s). It is decent on 9×9 and noticeably weaker on 13×13 / 19×19 (a proper strong engine such as KataGo needs a server or a large neural net).
 - Local games have a scoring phase: tap dead groups, then confirm. **Online games count every stone left on the board as alive**, so capture dead stones before passing.
 - Online Go needs the updated `supabase/schema.sql` (the `rooms_game_check` constraint now allows `go`). Re-run it in the Supabase SQL Editor.
+
+## Accounts and saved games (optional)
+
+Players can create an account (email + password, optional Google) and use **Save game** in every local game. See `specs/006-accounts/spec.md`.
+Setup in Supabase: re-run `supabase/schema.sql`; Authentication → URL Configuration → set Site URL to your deployed URL (and add it to Redirect URLs); decide whether email confirmation is required. For Google sign-in enable the provider and set `VITE_AUTH_GOOGLE=1`.

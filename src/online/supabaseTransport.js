@@ -1,7 +1,5 @@
 // Talks to Supabase: reads rooms, calls the functions from supabase/schema.sql, listens for changes (Realtime) and presence.
-import {SUPABASE_URL,SUPABASE_KEY} from './config.js';
-let cl=null;
-async function client(){if(!cl){const {createClient}=await import('@supabase/supabase-js');cl=createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,autoRefreshToken:false},realtime:{params:{eventsPerSecond:10}}})}return cl}
+import {client} from './client.js';
 const fail=e=>{const m=String((e&&e.message)||e||'error');throw new Error(/Could not find the function|schema cache|relation .* does not exist/i.test(m)?'setup_needed':m)};
 async function rpc(fn,args){const c=await client();const {data,error}=await c.rpc(fn,args);if(error)fail(error);return data}
 export const supabaseTransport={

@@ -3,14 +3,17 @@ import {t,useLang} from './i18n.js';
 import {Chess} from 'chess.js';
 import {OnlineSetup} from './NewRoom.jsx';
 import {Stockfish,CHESS_LEVELS} from './stockfishClient.js';
+import {consumeLoad} from './account/store.js';
+import {SaveButton} from './account/AccountUI.jsx';
 const GLYPH={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 const FILES='abcdefgh',START_FEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const ld=(k,d)=>{try{const v=localStorage.getItem('chess_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem('chess_'+k,JSON.stringify(v))}catch(e){}};
 const sqXY=(sq,fl)=>{const c=FILES.indexOf(sq[0]),r=8-+sq[1];return[(fl?7-c:c)*50+25,(fl?7-r:r)*50+25]};
 export default function ChessGame({onHome,online}){
-  const [startFen,setStartFen]=useState(START_FEN),[hist,setHist]=useState([]);        // hist = list of SAN strings played from startFen
-  const [showOn,setShowOn]=useState(false),[vsRaw,setVs]=useState(()=>ld('vs','ai')),[lv,setLv]=useState(()=>Math.min(CHESS_LEVELS.length-1,Math.max(0,ld('lv',2)))),[human,setHuman]=useState('w'),[flip,setFlip]=useState(false);
+  const [L]=useState(()=>online?null:consumeLoad('chess')),D=L&&L.data&&typeof L.data==='object'?L.data:null;
+  const [startFen,setStartFen]=useState(()=>D&&typeof D.startFen==='string'&&D.startFen.length<100?D.startFen:START_FEN),[hist,setHist]=useState(()=>D&&Array.isArray(D.hist)?D.hist.filter(x=>typeof x==='string'&&x.length<12).slice(0,800):[]);        // hist = list of SAN strings played from startFen
+  const [showOn,setShowOn]=useState(false),[vsRaw,setVs]=useState(()=>D&&(D.vs==='ai'||D.vs==='two')?D.vs:ld('vs','ai')),[lv,setLv]=useState(()=>Math.min(CHESS_LEVELS.length-1,Math.max(0,D&&Number.isInteger(D.lv)?D.lv:ld('lv',2)))),[human,setHuman]=useState(()=>D&&D.human==='b'?'b':'w'),[flip,setFlip]=useState(false);
   const [sel,setSel]=useState(null),[promo,setPromo]=useState(null),[view,setView]=useState(null),[busy,setBusy]=useState(false),[note,setNote]=useState(''),[msg,setMsg]=useState(''),[fenIn,setFenIn]=useState(''),[engine,setEngine]=useState('idle');
   const vs=online?'two':vsRaw;
   const sf=useRef(null),histRef=useRef(null);
@@ -98,7 +101,7 @@ export default function ChessGame({onHome,online}){
       {!online&&showOn&&<OnlineSetup game="chess" onGo={(id,g)=>{location.hash='#/room/'+(g||'x')+'/'+id}}/>}
       {ai&&!showOn&&<div className="row"><select value={lv} onChange={e=>{setLv(+e.target.value);sv('lv',+e.target.value)}}>{CHESS_LEVELS.map((l,i)=><option key={i} value={i}>{t(l.name)}</option>)}</select>
         <select value={human} onChange={e=>{setHuman(e.target.value);reset(startFen)}}><option value="w">{t('You: White')}</option><option value="b">{t('You: Black')}</option></select></div>}
-      <div className="row">{!online&&<button onClick={undo} disabled={!n}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!online&&<button onClick={()=>reset()}>{t('New game')}</button>}</div>
+      <div className="row">{!online&&<button onClick={undo} disabled={!n}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!online&&<button onClick={()=>reset()}>{t('New game')}</button>}{!online&&<SaveButton game="chess" slot={L&&L.id} getSave={()=>({title:`${t('Chess')} · ${hist.length} ${t('moves')}`,data:{startFen,hist,vs:vsRaw,lv,human}})}/>}</div>
       <div className="hist" ref={histRef}>{!n&&<span className="note">{t('No moves yet')}</span>}
         {mvRows.map(([i,a,b])=><span key={i}><span className="no">{Math.floor((i+startTurn)/2)+1}{startTurn&&i===0?'…':'.'}</span><button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{a}</button>{b&&<button className={'mv'+(cur===i+2?' cur':'')} onClick={()=>goto(i+2)}>{b}</button>}</span>)}</div>
       <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button>{view!==null&&<button onClick={()=>setView(null)}>{t('Back to game')}</button>}</div>

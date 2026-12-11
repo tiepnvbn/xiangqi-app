@@ -4,6 +4,8 @@ import {SIZES,defaultKomi,replay,tryMove,areaScore,group,coord} from './go.js';
 import {GO_LEVELS} from './goAI.js';
 import {OnlineSetup} from './NewRoom.jsx';
 import {makeHost} from './engineHost.js';
+import {consumeLoad} from './account/store.js';
+import {SaveButton} from './account/AccountUI.jsx';
 const CS=32,KOMIS=[0,5.5,6.5,7,7.5];
 const ld=(k,d)=>{try{const v=localStorage.getItem('go_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem('go_'+k,JSON.stringify(v))}catch(e){}};
@@ -11,11 +13,12 @@ const STARS={9:[2,4,6],13:[3,6,9],19:[3,9,15]};
 const name=p=>p===1?'Black':'White';
 export default function GoGame({onHome,online}){
   useLang();
-  const [N,setN]=useState(()=>online?(SIZES.includes(online.config.n)?online.config.n:9):SIZES.includes(ld('N',9))?ld('N',9):9);
-  const [komiRaw,setKomi]=useState(()=>online?(typeof online.config.komi==='number'?online.config.komi:defaultKomi(N)):ld('komi',null));
+  const [L]=useState(()=>online?null:consumeLoad('go')),D=L&&L.data&&typeof L.data==='object'?L.data:null;
+  const [N,setN]=useState(()=>online?(SIZES.includes(online.config.n)?online.config.n:9):D&&SIZES.includes(D.N)?D.N:SIZES.includes(ld('N',9))?ld('N',9):9);
+  const [komiRaw,setKomi]=useState(()=>online?(typeof online.config.komi==='number'?online.config.komi:defaultKomi(N)):D&&typeof D.komi==='number'?D.komi:ld('komi',null));
   const komi=komiRaw===null||komiRaw===undefined?defaultKomi(N):komiRaw;
-  const [vsRaw,setVs]=useState(()=>ld('vs','ai')),[lv,setLv]=useState(()=>Math.min(GO_LEVELS.length-1,Math.max(0,ld('lv',2)))),[human,setHuman]=useState(1);
-  const [showOn,setShowOn]=useState(false),[moves,setMoves]=useState([]),[busy,setBusy]=useState(false),[hover,setHover]=useState(null),[note,setNote]=useState('');
+  const [vsRaw,setVs]=useState(()=>D&&(D.vs==='ai'||D.vs==='two')?D.vs:ld('vs','ai')),[lv,setLv]=useState(()=>Math.min(GO_LEVELS.length-1,Math.max(0,D&&Number.isInteger(D.lv)?D.lv:ld('lv',2)))),[human,setHuman]=useState(()=>D&&D.human===2?2:1);
+  const [showOn,setShowOn]=useState(false),[moves,setMoves]=useState(()=>D&&Array.isArray(D.moves)?D.moves.filter(m=>m==='p'||(Number.isInteger(m)&&m>=0&&m<N*N)).slice(0,N*N*4):[]),[busy,setBusy]=useState(false),[hover,setHover]=useState(null),[note,setNote]=useState('');
   const [dead,setDead]=useState(()=>new Set()),[confirmed,setConfirmed]=useState(false);
   const vs=online?'two':vsRaw,ai=vs==='ai',wk=useRef(),job=useRef(0);
   const pos=useMemo(()=>replay(N,moves),[moves,N]);
@@ -87,5 +90,6 @@ export default function GoGame({onHome,online}){
       {scoring&&<div className="row"><button className="on" onClick={()=>setConfirmed(true)}>{t('Confirm result')}</button><button onClick={resume}>{t('Resume play')}</button></div>}
       {!ended&&<div className="row"><button onClick={pass} disabled={!canPlay}>{t('Pass')}</button>{!online&&<button onClick={undo} disabled={!moves.length}>{t('Undo')}</button>}{!online&&<button onClick={reset}>{t('New game')}</button>}</div>}
       {ended&&!online&&<div className="row"><button onClick={undo} disabled={!moves.length}>{t('Undo')}</button><button onClick={reset}>{t('New game')}</button></div>}
+      {!online&&<div className="row"><SaveButton game="go" slot={L&&L.id} getSave={()=>({title:`Go ${N}×${N} · ${moves.length} ${t('moves')}`,data:{N,komi,moves,vs:vsRaw,lv,human}})}/></div>}
       <div className="note" style={{color:'#999'}}>{t(online?'Online games count every stone left on the board as alive: capture dead stones before you pass.':'Area scoring: stones plus surrounded empty points, with komi for White. Two passes in a row end the game.')}</div>
     </div></div>}

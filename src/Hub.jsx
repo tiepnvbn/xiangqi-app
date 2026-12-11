@@ -29,17 +29,17 @@ ICONS.go=()=><svg viewBox="0 0 96 96" aria-hidden="true"><rect width="96" height
     <circle cx="31" cy="31" r="9" fill="#1b1b1b"/><circle cx="48" cy="48" r="9" fill="#f6f4ee" stroke="#777" strokeWidth="1.5"/><circle cx="65" cy="31" r="9" fill="#f6f4ee" stroke="#777" strokeWidth="1.5"/><circle cx="48" cy="65" r="9" fill="#1b1b1b"/><circle cx="65" cy="65" r="9" fill="#1b1b1b"/></svg>;
 export default function Hub(){
   useLang();
-  const [route,setRoute]=useState(read);
-  useEffect(()=>{const f=()=>setRoute(read());window.addEventListener('hashchange',f);return()=>window.removeEventListener('hashchange',f)},[]);
+  const [route,setRoute]=useState(read),[nonce,setNonce]=useState(0);
+  useEffect(()=>{const f=()=>setRoute(read());window.addEventListener('hashchange',f);const g=()=>setNonce(n=>n+1);window.addEventListener('xq-load',g);return()=>{window.removeEventListener('hashchange',f);window.removeEventListener('xq-load',g)}},[]);
   const go=r=>{location.hash=r?'#/'+r:'#/'};
   const parts=route.split('/');
   if(parts[0]==='room'&&/^[0-9a-f]{8}$/.test(parts[2]||''))return <RoomPage key={parts[2]} id={parts[2]} onHome={()=>go('')} onGo={id=>go('room/x/'+id)}/>;
   if(parts[0]==='new')return <NewRoom key={parts[1]} game={parts[1]} onHome={()=>go('')} onGo={(id,g)=>go('room/'+(g||'x')+'/'+id)}/>;
-  if(route==='xiangqi')return <App key="std" game="std" onHome={()=>go('')}/>;
-  if(route==='jieqi')return <App key="up" game="up" onHome={()=>go('')}/>;
-  if(route==='chess')return <ChessGame onHome={()=>go('')}/>;
-  if(route==='caro')return <CaroGame onHome={()=>go('')}/>;
-  if(route==='go')return <GoGame onHome={()=>go('')}/>;
+  if(route==='xiangqi')return <App key={'std'+nonce} game="std" onHome={()=>go('')}/>;
+  if(route==='jieqi')return <App key={'up'+nonce} game="up" onHome={()=>go('')}/>;
+  if(route==='chess')return <ChessGame key={nonce} onHome={()=>go('')}/>;
+  if(route==='caro')return <CaroGame key={nonce} onHome={()=>go('')}/>;
+  if(route==='go')return <GoGame key={nonce} onHome={()=>go('')}/>;
   return <main className="hub"><header><h1>{t('Board Games')}</h1><p>{t('Pick a game. Everything runs on your device and works offline.')}</p></header>
     <div className="cards">{GAMES.map(g=>{const Icon=ICONS[g.id];return <a key={g.id} className="card" href={'#/'+g.id} style={{'--accent':g.color}}>
       <div className="ico"><Icon/></div><div className="ct"><h2>{t(g.title)}</h2><div className="sub">{t(g.sub)}</div><p>{t(g.desc)}</p>

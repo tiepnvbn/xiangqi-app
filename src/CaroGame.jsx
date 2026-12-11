@@ -4,13 +4,16 @@ import {winAt,newBoard,playerAt,SIZES} from './caro.js';
 import {CARO_LEVELS} from './caroAI.js';
 import {OnlineSetup} from './NewRoom.jsx';
 import {makeHost} from './engineHost.js';
+import {consumeLoad} from './account/store.js';
+import {SaveButton} from './account/AccountUI.jsx';
 const CS=32;
 const ld=(k,d)=>{try{const v=localStorage.getItem('caro_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem('caro_'+k,JSON.stringify(v))}catch(e){}};
 export default function CaroGame({onHome,online}){
-  const [N,setN]=useState(()=>online?(SIZES.includes(online.config.n)?online.config.n:15):SIZES.includes(ld('N',15))?ld('N',15):15),[rule,setRule]=useState(()=>online?(online.config.rule==='vn'?'vn':'free'):ld('rule','free')),[vsRaw,setVs]=useState(()=>ld('vs','ai')),[lv,setLv]=useState(()=>Math.min(CARO_LEVELS.length-1,Math.max(0,ld('lv',2)))),[human,setHuman]=useState(1);
+  const [L]=useState(()=>online?null:consumeLoad('caro')),D=L&&L.data&&typeof L.data==='object'?L.data:null;
+  const [N,setN]=useState(()=>online?(SIZES.includes(online.config.n)?online.config.n:15):D&&SIZES.includes(D.N)?D.N:SIZES.includes(ld('N',15))?ld('N',15):15),[rule,setRule]=useState(()=>online?(online.config.rule==='vn'?'vn':'free'):D&&(D.rule==='vn'||D.rule==='free')?D.rule:ld('rule','free')),[vsRaw,setVs]=useState(()=>D&&(D.vs==='ai'||D.vs==='two')?D.vs:ld('vs','ai')),[lv,setLv]=useState(()=>Math.min(CARO_LEVELS.length-1,Math.max(0,D&&Number.isInteger(D.lv)?D.lv:ld('lv',2)))),[human,setHuman]=useState(()=>D&&D.human===2?2:1);
   const [showOn,setShowOn]=useState(false);
-  const [moves,setMoves]=useState([]),[busy,setBusy]=useState(false),[hover,setHover]=useState(null),[note,setNote]=useState('');
+  const [moves,setMoves]=useState(()=>D&&Array.isArray(D.moves)?D.moves.filter(m=>m&&Number.isInteger(m.i)&&m.i>=0&&m.i<N*N&&(m.p===1||m.p===2)).slice(0,N*N):[]),[busy,setBusy]=useState(false),[hover,setHover]=useState(null),[note,setNote]=useState('');
   const vs=online?'two':vsRaw;
   const wk=useRef(),job=useRef(0);
   const b=useMemo(()=>{const a=newBoard(N);for(const m of moves)a[m.i]=m.p;return a},[moves,N]);
@@ -67,5 +70,5 @@ export default function CaroGame({onHome,online}){
         <label style={{display:'flex',gap:6,alignItems:'center',fontSize:14}}><input type="checkbox" checked={rule==='vn'} onChange={e=>set('rule',setRule,e.target.checked?'vn':'free')}/>{t('Blocked-both-ends rule')}</label></div>
       </>}
       <div className="note" style={{color:'#999'}}>{t(rule==='vn'?'Five in a row wins unless BOTH ends are blocked by the opponent (board edges do not block).':'Five or more in a row wins.')}</div>
-      {!online&&<div className="row"><button onClick={undo} disabled={!moves.length}>{t('Undo')}</button><button onClick={reset}>{t('New game')}</button></div>}
+      {!online&&<div className="row"><button onClick={undo} disabled={!moves.length}>{t('Undo')}</button><button onClick={reset}>{t('New game')}</button><SaveButton game="caro" slot={L&&L.id} getSave={()=>({title:`Caro ${N}×${N} · ${moves.length} ${t('moves')}`,data:{N,rule,moves,vs:vsRaw,lv,human}})}/></div>}
     </div></div>}

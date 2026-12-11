@@ -83,3 +83,14 @@ a.btn:hover{background:#4a4236}
 .chatbox .owner{border-top:1px dashed #5a4f3c;padding-top:6px;display:flex;flex-direction:column;gap:4px}
 .chatbox .g button{padding:3px 8px;font-size:12px}.chatbox .req{color:#f5c542}
 .chatbox .say{display:flex;gap:6px}.chatbox .say input{flex:1;min-width:0}
+/* account */
+.dock{position:fixed;bottom:8px;right:8px;z-index:30;display:flex;gap:6px;align-items:center}
+.dock .langsw{position:static}
+.acctbtn{padding:5px 10px;font-size:12px;min-width:0;background:#1f1b16cc;border-radius:8px;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.modalbg{position:fixed;inset:0;background:#000a;z-index:50;display:flex;align-items:center;justify-content:center;padding:12px}
+.modal{background:#2a251e;color:#eee;border-radius:12px;padding:14px 16px;width:100%;max-width:440px;max-height:90vh;overflow:auto}
+.modal .mh{display:flex;justify-content:space-between;align-items:center}.modal h2,.modal h3{margin:4px 0 8px}
+.modal input{width:100%;box-sizing:border-box}.modal hr{border:0;border-top:1px solid #554;margin:12px 0}
+.acctform{display:flex;flex-direction:column;gap:8px}
+.saverow{display:flex;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #3a342b}.saverow .st{flex:1;min-width:0}.saverow .st b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note.err{color:#ff8a80}.note.ok{color:#8fe08f}button.danger{background:#a33;color:#fff}

@@ -401,6 +401,55 @@ create or replace function public.cleanup_rooms() returns int
 language sql security definer set search_path = public as $$
   with d as (delete from rooms where updated_at < now() - interval '7 days' returning 1) select count(*)::int from d $$;
 
+-- ===== Accounts: saved games (needs Supabase Auth; the signed-in user is auth.uid()) =====
+create table if not exists public.saved_games (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  game text not null check (game in ('xiangqi','jieqi','chess','caro','go')),
+  title text not null,
+  data jsonb not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now());
+create index if not exists saved_games_user_idx on public.saved_games (user_id, updated_at desc);
+alter table public.saved_games enable row level security;
+drop policy if exists "own saves are readable" on public.saved_games;
+create policy "own saves are readable" on public.saved_games for select using (user_id = auth.uid());
+-- (no insert/update/delete policy: the browser changes saves only through the functions below)
+
+-- Create a save, or overwrite one of YOUR saves when p_id is given. Max 50 saves per user, 200 KB each.
+create or replace function public.save_game(p_id uuid, p_game text, p_title text, p_data jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare uid uuid := auth.uid(); r saved_games; n int;
+begin
+  if uid is null then raise exception 'not_signed_in'; end if;
+  if p_game is null or p_game not in ('xiangqi','jieqi','chess','caro','go') then raise exception 'bad_game'; end if;
+  if p_data is null or jsonb_typeof(p_data) <> 'object' or octet_length(p_data::text) > 200000 then raise exception 'bad_data'; end if;
+  p_title := left(coalesce(nullif(trim(regexp_replace(coalesce(p_title,''), '[[:cntrl:]]', '', 'g')), ''), 'Game'), 80);
+  if p_id is not null then
+    update saved_games set game = p_game, title = p_title, data = p_data, updated_at = now() where id = p_id and user_id = uid returning * into r;
+    if found then return to_jsonb(r) - 'data'; end if;
+  end if;
+  select count(*) into n from saved_games where user_id = uid;
+  if n >= 50 then raise exception 'too_many_saves'; end if;
+  insert into saved_games(user_id, game, title, data) values (uid, p_game, p_title, p_data) returning * into r;
+  return to_jsonb(r) - 'data';
+end $$;
+
+create or replace function public.delete_saved_game(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  delete from saved_games where id = p_id and user_id = auth.uid();
+end $$;
+
+-- Lets a user delete their own account (their saves go with it).
+create or replace function public.delete_my_account() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_signed_in'; end if;
+  delete from auth.users where id = auth.uid();
+end $$;
+
 -- Supabase-only settings (skipped automatically on a plain Postgres):
 do $$
 begin
@@ -415,6 +464,10 @@ begin
     execute 'revoke all on public.room_messages, public.room_chat_grants from anon, authenticated';
     execute 'grant select on public.room_messages, public.room_chat_grants to anon, authenticated';
     execute 'grant execute on function public.send_room_message(text,text,text,text,text,text), public.chat_status(text,text,text), public.set_guest_chat(text,text,text), public.set_chat_keep(text,text,int), public.grant_guest(text,text,text,text,text), public.mute_seat(text,text,int,boolean), public.request_chat(text,text,text), public.delete_message(text,text,bigint) to anon, authenticated';
+    execute 'revoke all on public.saved_games from anon, authenticated';
+    execute 'grant select on public.saved_games to authenticated';
+    execute 'revoke all on function public.save_game(uuid,text,text,jsonb), public.delete_saved_game(uuid), public.delete_my_account() from public, anon';
+    execute 'grant execute on function public.save_game(uuid,text,text,jsonb), public.delete_saved_game(uuid), public.delete_my_account() to authenticated';
     execute 'grant execute on function public.server_now(), public.create_room(text,jsonb,int,int,text), public.join_room(text,text,text), public.make_move(text,text,int,text), public.set_result(text,text,text,text), public.resign(text,text), public.offer_draw(text,text), public.respond_draw(text,text,boolean), public.claim_timeout(text), public.set_rematch(text,text,text) to anon, authenticated';
   end if;
   if exists (select 1 from pg_publication where pubname = 'supabase_realtime')
