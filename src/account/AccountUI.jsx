@@ -2,6 +2,8 @@ import {useEffect,useRef,useState} from 'react';
 import {t,useLang} from '../i18n.js';
 import {GAMES} from '../games.js';
 import {auth,saves,GOOGLE,openAccount,closeAccount,useAccount,openSaved} from './store.js';
+import {encodeShare,shareUrl} from '../share.js';
+import {useHistory,summarize,clearHistory} from './history.js';
 const gameName=id=>{const g=GAMES.find(x=>x.id===id);return g?t(g.title):id};
 const when=s=>{try{return new Date(s).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}catch(e){return''}};
 
@@ -16,6 +18,25 @@ export function SaveButton({game,getSave,slot}){useLang();const a=useAccount();c
     setS('…');try{const {title,data}=getSave();const r=await saves.save({id:id.current,game,title,data});id.current=r.id;setS('Saved ✓')}catch(e){setS(String(e.message||e).slice(0,60))}
     clearTimeout(timer.current);timer.current=setTimeout(()=>setS(''),3000)};
   return <button onClick={click} title={t('Save this game to your account')}>{s?t(s):t('Save game')}</button>}
+
+const OUT={win:'Won',lose:'Lost',draw:'Draw'};
+function Stats(){useLang();const h=useHistory(),S=summarize(h),[ask,setAsk]=useState(false);
+  return <div><h3>{t('Stats & history')}</h3><div className="note">{t('Results of games vs the computer and online games are kept on this device.')}</div>
+    {!h.length&&<div className="note">{t('No finished games yet.')}</div>}
+    {GAMES.filter(g=>S[g.id]).map(g=>{const s=S[g.id],f=m=>`${m.win}-${m.lose}-${m.draw}`;return <div key={g.id} className="saverow"><div className="st"><b>{t(g.title)}</b><div className="note">{t('vs AI')} {f(s.ai)} · {t('online')} {f(s.online)}</div></div></div>})}
+    {!!h.length&&<div className="note" style={{marginTop:6}}>{t('Won-Lost-Draw')}</div>}
+    {h.slice(0,25).map((x,i)=><div key={i} className="saverow"><div className="st"><b><span className={'oc '+x.outcome}>{t(OUT[x.outcome])}</span> · {gameName(x.game)}</b><div className="note">{t(x.mode==='ai'?'vs AI':'online')}{x.opp?' · '+x.opp:''} · {x.moves} {t('moves')} · {when(x.ts)}</div></div>{x.id&&<a className="btn" href={'#/room/'+x.game+'/'+x.id} onClick={closeAccount}>{t('Open room')}</a>}</div>)}
+    {!!h.length&&<div className="row" style={{marginTop:8}}>{ask?<button className="danger" onClick={()=>{clearHistory();setAsk(false)}}>{t('Really delete?')}</button>:<button onClick={()=>setAsk(true)}>{t('Clear history')}</button>}</div>}</div>}
+
+// "Share" button: puts the current game/position in a link and copies it (or opens the phone's share sheet)
+export function ShareButton({game,getSave}){useLang();const [s,setS]=useState(''),timer=useRef();
+  useEffect(()=>()=>clearTimeout(timer.current),[]);
+  const click=async()=>{try{let {data}=getSave();if(data.hist&&(game==='xiangqi'||game==='jieqi'))data={...data,hist:[]};   // positions only: keeps the link short
+      const url=shareUrl(await encodeShare(game,data));
+      if(navigator.share){try{await navigator.share({title:'Board Games',url});setS('');return}catch(e){if(e&&e.name==='AbortError')return}}
+      await navigator.clipboard.writeText(url);setS('Link copied ✓')}catch(e){setS('Could not copy the link')}
+    clearTimeout(timer.current);timer.current=setTimeout(()=>setS(''),3000)};
+  return <button onClick={click} title={t('Share this position as a link')}>{s?t(s):t('Share')}</button>}
 
 function Saves(){const [rows,setRows]=useState(null),[err,setErr]=useState(''),[ask,setAsk]=useState(null);
   const load=()=>saves.list().then(setRows).catch(e=>{setErr(e.message);setRows([])});
@@ -65,4 +86,5 @@ export function AccountModal(){useLang();const a=useAccount();
   if(!a.open)return null;
   return <div className="modalbg" onClick={e=>{if(e.target===e.currentTarget)closeAccount()}}><div className="modal" role="dialog" aria-modal="true" aria-label={t('Account')}>
     <div className="mh"><h2>{t('Account')}</h2><button onClick={closeAccount} aria-label={t('Close')}>✕</button></div>
-    {a.recovery?<Recover/>:a.user?<><Saves/><hr/><Profile a={a}/></>:<Form a={a} key={a.tab+a.reason}/>}</div></div>}
+    {!a.recovery&&<div className="row seg" style={{marginBottom:10}}><button className={a.tab!=='stats'?'on':''} onClick={()=>openAccount(a.user?'saves':'signin')}>{t('Account')}</button><button className={a.tab==='stats'?'on':''} onClick={()=>openAccount('stats')}>{t('Stats & history')}</button></div>}
+    {a.recovery?<Recover/>:a.tab==='stats'?<Stats/>:a.user?<><Saves/><hr/><Profile a={a}/></>:<Form a={a} key={a.tab+a.reason}/>}</div></div>}

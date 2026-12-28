@@ -119,6 +119,18 @@ const VI={
 "Continue":"Tiếp tục",
 "Resume":"Chơi tiếp",
 "Dismiss":"Bỏ qua",
+"Stats & history":"Thống kê & lịch sử",
+"Results of games vs the computer and online games are kept on this device.":"Kết quả các ván với máy và ván online được lưu trên thiết bị này.",
+"No finished games yet.":"Chưa có ván nào kết thúc.",
+"Won-Lost-Draw":"Thắng-Thua-Hòa",
+"Won":"Thắng",
+"Lost":"Thua",
+"Open room":"Mở phòng",
+"Clear history":"Xóa lịch sử",
+"Share this position as a link":"Chia sẻ thế cờ này bằng liên kết",
+"Link copied ✓":"Đã sao chép liên kết ✓",
+"Could not copy the link":"Không sao chép được liên kết",
+"This link is not valid.":"Liên kết này không hợp lệ.",
 };
 const nm=s=>VI[s]||s;
 const ord=(x)=>x;
@@ -242,6 +254,18 @@ const ZH={
 "Continue":"继续",
 "Resume":"继续玩",
 "Dismiss":"忽略",
+"Stats & history":"统计与历史",
+"Results of games vs the computer and online games are kept on this device.":"与电脑对战和在线对局的结果保存在本设备上。",
+"No finished games yet.":"还没有结束的对局。",
+"Won-Lost-Draw":"胜-负-和",
+"Won":"胜",
+"Lost":"负",
+"Open room":"打开房间",
+"Clear history":"清除历史",
+"Share this position as a link":"用链接分享这个局面",
+"Link copied ✓":"链接已复制 ✓",
+"Could not copy the link":"无法复制链接",
+"This link is not valid.":"此链接无效。",
 };
 const RULES_ZH=[
  [/^Komi ([\d.]+)$/,(m,a)=>`贴目 ${a}`],

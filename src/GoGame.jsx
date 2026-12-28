@@ -5,7 +5,7 @@ import {GO_LEVELS} from './goAI.js';
 import {OnlineSetup} from './NewRoom.jsx';
 import {makeHost} from './engineHost.js';
 import {consumeLoad} from './account/store.js';
-import {SaveButton} from './account/AccountUI.jsx';
+import {SaveButton,ShareButton} from './account/AccountUI.jsx';
 import {useAutoSave} from './account/last.js';
 import {useGameSound} from './sound.js';
 const CS=32,KOMIS=[0,5.5,6.5,7,7.5];
@@ -29,7 +29,7 @@ export default function GoGame({onHome,online}){
   const scoring=ended&&!online&&!confirmed,done=ended&&(!!online||confirmed);
   const score=useMemo(()=>ended?areaScore(b,N,online?null:dead,komi):null,[ended,b,N,dead,komi,online]);
   const meG=online?(online.seat>=0?online.seat+1:null):(ai?human:null);
-  useGameSound({n:moves.length,kind:'stone',cc:pos.caps[0]+pos.caps[1],outcome:done&&score?(meG&&score.winner!==meG?'lose':'win'):null});
+  useGameSound({n:moves.length,kind:'stone',cc:pos.caps[0]+pos.caps[1],outcome:done&&score?(meG&&score.winner!==meG?'lose':'win'):null,rec:(online?(meG?{game:'go',mode:'online',opp:online.opp,id:online.id}:null):ai?{game:'go',mode:'ai',lv}:null)});
   // online: follow the room's move list; report the score when both players have passed
   const fromRoom=ms=>ms.map(m=>m==='p'?'p':+m).filter(m=>m==='p'||(Number.isInteger(m)&&m>=0&&m<N*N));
   const onMoves=online?online.moves.join('|'):'';
@@ -96,6 +96,6 @@ export default function GoGame({onHome,online}){
       {scoring&&<div className="row"><button className="on" onClick={()=>setConfirmed(true)}>{t('Confirm result')}</button><button onClick={resume}>{t('Resume play')}</button></div>}
       {!ended&&<div className="row"><button onClick={pass} disabled={!canPlay}>{t('Pass')}</button>{!online&&<button onClick={undo} disabled={!moves.length}>{t('Undo')}</button>}{!online&&<button onClick={reset}>{t('New game')}</button>}</div>}
       {ended&&!online&&<div className="row"><button onClick={undo} disabled={!moves.length}>{t('Undo')}</button><button onClick={reset}>{t('New game')}</button></div>}
-      {!online&&<div className="row"><SaveButton game="go" slot={L&&L.id} getSave={getSave}/></div>}
+      {!online&&<div className="row"><SaveButton game="go" slot={L&&L.id} getSave={getSave}/><ShareButton game="go" getSave={getSave}/></div>}
       <div className="note" style={{color:'#999'}}>{t(online?'Online games count every stone left on the board as alive: capture dead stones before you pass.':'Area scoring: stones plus surrounded empty points, with komi for White. Two passes in a row end the game.')}</div>
     </div></div>}

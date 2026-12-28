@@ -153,3 +153,4 @@ button.sndbtn.on{background:var(--s2);color:var(--jade);border-color:#2c7a5c}
 .resume .t{flex:1;min-width:0}.resume small{display:block;color:#9fe0c3;font-size:11.5px;letter-spacing:.8px;text-transform:uppercase}
 .resume b{display:block;font-family:Georgia,serif;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.resume span{color:#bcd8cc;font-size:12.5px}
 .resume .x{min-width:0;padding:6px 9px;background:transparent;border-color:transparent;color:#9fe0c3}
+.oc{font-weight:700}.oc.win{color:#8fe08f}.oc.lose{color:#ff8a80}.oc.draw{color:#e8b45a}.saverow a.btn{padding:6px 10px;font-size:13px}

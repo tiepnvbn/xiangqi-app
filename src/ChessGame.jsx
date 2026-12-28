@@ -4,7 +4,7 @@ import {Chess} from 'chess.js';
 import {OnlineSetup} from './NewRoom.jsx';
 import {Stockfish,CHESS_LEVELS} from './stockfishClient.js';
 import {consumeLoad} from './account/store.js';
-import {SaveButton} from './account/AccountUI.jsx';
+import {SaveButton,ShareButton} from './account/AccountUI.jsx';
 import {useAutoSave} from './account/last.js';
 import {useGameSound} from './sound.js';
 const GLYPH={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
@@ -25,7 +25,7 @@ export default function ChessGame({onHome,online}){
   const turn=game.turn(),ai=vs==='ai',lastMove=cur>0?moves[cur-1]:null;
   const over=game.isGameOver(),inChk=shown.inCheck();
   const mate=game.isCheckmate(),winC=mate?(turn==='w'?'b':'w'):null,meC=online?(online.seat===0?'w':online.seat===1?'b':null):(ai?human:null);
-  useGameSound({n:hist.length,capture:!!(moves.length&&moves[moves.length-1].captured),check:game.inCheck(),outcome:over?(mate?(meC&&winC!==meC?'lose':'win'):'draw'):null});
+  useGameSound({n:hist.length,capture:!!(moves.length&&moves[moves.length-1].captured),check:game.inCheck(),outcome:over?(mate?(meC&&winC!==meC?'lose':'win'):'draw'):null,rec:(online?(meC?{game:'chess',mode:'online',opp:online.opp,id:online.id}:null):ai?{game:'chess',mode:'ai',lv}:null)});
   const fl=flip!==((ai&&human==='b')||(!!online&&online.seat===1));
   // online: follow the room's move list; report results the rules decide (checkmate, stalemate, draws)
   const onMoves=online?online.moves.join('|'):'';
@@ -107,7 +107,7 @@ export default function ChessGame({onHome,online}){
       {!online&&showOn&&<OnlineSetup game="chess" onGo={(id,g)=>{location.hash='#/room/'+(g||'x')+'/'+id}}/>}
       {ai&&!showOn&&<div className="row"><select value={lv} onChange={e=>{setLv(+e.target.value);sv('lv',+e.target.value)}}>{CHESS_LEVELS.map((l,i)=><option key={i} value={i}>{t(l.name)}</option>)}</select>
         <select value={human} onChange={e=>{setHuman(e.target.value);reset(startFen)}}><option value="w">{t('You: White')}</option><option value="b">{t('You: Black')}</option></select></div>}
-      <div className="row">{!online&&<button onClick={undo} disabled={!n}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!online&&<button onClick={()=>reset()}>{t('New game')}</button>}{!online&&<SaveButton game="chess" slot={L&&L.id} getSave={getSave}/>}</div>
+      <div className="row">{!online&&<button onClick={undo} disabled={!n}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!online&&<button onClick={()=>reset()}>{t('New game')}</button>}{!online&&<><SaveButton game="chess" slot={L&&L.id} getSave={getSave}/><ShareButton game="chess" getSave={getSave}/></>}</div>
       <div className="hist" ref={histRef}>{!n&&<span className="note">{t('No moves yet')}</span>}
         {mvRows.map(([i,a,b])=><span key={i}><span className="no">{Math.floor((i+startTurn)/2)+1}{startTurn&&i===0?'…':'.'}</span><button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{a}</button>{b&&<button className={'mv'+(cur===i+2?' cur':'')} onClick={()=>goto(i+2)}>{b}</button>}</span>)}</div>
       <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button>{view!==null&&<button onClick={()=>setView(null)}>{t('Back to game')}</button>}</div>

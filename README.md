@@ -149,3 +149,9 @@ Quick reactions and typed messages (max 200 characters) in online rooms, with a 
 
 Players can create an account (email + password, optional Google) and use **Save game** in every local game. See `specs/006-accounts/spec.md`.
 Setup in Supabase: re-run `supabase/schema.sql`; Authentication → URL Configuration → set Site URL to your deployed URL (and add it to Redirect URLs); decide whether email confirmation is required. For Google sign-in enable the provider and set `VITE_AUTH_GOOGLE=1`.
+
+## Sound, continue, stats, share (spec 007)
+
+- Speaker button (bottom-right) opens sound settings; sounds are synthesised in the browser.
+- The home page shows "Continue" for your last unfinished local game; "Stats & history" lists finished games (stored on the device).
+- **Share** next to **Save game** copies a link that opens the same position on another device.

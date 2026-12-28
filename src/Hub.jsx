@@ -9,9 +9,13 @@ import ChessGame from './ChessGame.jsx';
 import GoGame from './GoGame.jsx';
 import Legal,{legalPage} from './Legal.jsx';
 import {getLast,clearLast} from './account/last.js';
-import {openData} from './account/store.js';
+import {decodeShare} from './share.js';
+import {openData,openAccount} from './account/store.js';
 import {useLang as useL} from './i18n.js';
 const ago=(ts,lang)=>{try{const s=Math.max(1,Math.round((Date.now()-ts)/1000)),f=new Intl.RelativeTimeFormat(lang,{numeric:'auto'});return s<3600?f.format(-Math.max(1,Math.round(s/60)),'minute'):s<86400?f.format(-Math.round(s/3600),'hour'):f.format(-Math.round(s/86400),'day')}catch(e){return''}};
+function SharedGame({code,onHome}){const [bad,setBad]=useState(false);
+  useEffect(()=>{let live=true;decodeShare(code).then(r=>{if(!live)return;if(r)openData(r.game,r.data);else setBad(true)});return()=>{live=false}},[code]);
+  return <main className="hub"><h1>{bad?t('This link is not valid.'):'…'}</h1>{bad&&<button onClick={onHome}>{t('← All games')}</button>}</main>}
 function Continue(){const lang=useL(),[,force]=useState(0),l=getLast(),g=l&&GAMES.find(x=>x.id===l.game);if(!g)return null;
   return <div className="resume"><div className="t"><small>{t('Continue')}</small><b>{l.title}</b><span>{ago(l.ts,lang)}</span></div><button className="on" onClick={()=>openData(l.game,l.data)}>{t('Resume')}</button><button aria-label={t('Dismiss')} onClick={()=>{clearLast();force(n=>n+1)}} className="x">✕</button></div>}
 const read=()=>(typeof location==='undefined'?'':location.hash.replace(/^#\/?/,''));
@@ -41,6 +45,7 @@ export default function Hub(){
   const go=r=>{location.hash=r?'#/'+r:'#/'};
   const lp=legalPage();if(lp)return <Legal page={lp} onHome={()=>{go('');setNonce(n=>n+1)}}/>;
   const parts=route.split('/');
+  if(parts[0]==='s')return <SharedGame key={parts[1]} code={parts[1]} onHome={()=>go('')}/>;
   if(parts[0]==='room'&&/^[0-9a-f]{8}$/.test(parts[2]||''))return <RoomPage key={parts[2]} id={parts[2]} onHome={()=>go('')} onGo={id=>go('room/x/'+id)}/>;
   if(parts[0]==='new')return <NewRoom key={parts[1]} game={parts[1]} onHome={()=>go('')} onGo={(id,g)=>go('room/'+(g||'x')+'/'+id)}/>;
   if(route==='xiangqi')return <App key={'std'+nonce} game="std" onHome={()=>go('')}/>;
@@ -50,6 +55,7 @@ export default function Hub(){
   if(route==='go')return <GoGame key={nonce} onHome={()=>go('')}/>;
   return <main className="hub"><header><h1>{t('Board Games')}</h1><p>{t('Pick a game. Everything runs on your device and works offline.')}</p></header>
     <Continue/>
+    <div className="row" style={{marginBottom:14}}><button onClick={()=>openAccount('stats')}>{t('Stats & history')}</button></div>
     <div className="cards">{GAMES.map(g=>{const Icon=ICONS[g.id];return <a key={g.id} className="card" href={'#/'+g.id} style={{'--accent':g.color}}>
       <div className="ico"><Icon/></div><div className="ct"><h2>{t(g.title)}</h2><div className="sub">{t(g.sub)}</div><p>{t(g.desc)}</p>
       <div className="tags">{g.tags.map(x=><span key={x} className={x==='new'?'tag new':'tag'}>{t(x)}</span>)}</div></div></a>})}</div>

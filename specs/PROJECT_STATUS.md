@@ -24,3 +24,4 @@
 - GPL-3.0 Stockfish: keep source available and attribute
 
 - Go (005) and optional accounts + saved games (006) are implemented. Needs live testing against real Supabase Auth (sign-up email, redirect URLs).
+- UI theme v2, sound, continue-last-game, local stats/history and share links are implemented (spec 007).

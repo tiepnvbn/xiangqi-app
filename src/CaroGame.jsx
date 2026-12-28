@@ -5,7 +5,7 @@ import {CARO_LEVELS} from './caroAI.js';
 import {OnlineSetup} from './NewRoom.jsx';
 import {makeHost} from './engineHost.js';
 import {consumeLoad} from './account/store.js';
-import {SaveButton} from './account/AccountUI.jsx';
+import {SaveButton,ShareButton} from './account/AccountUI.jsx';
 import {useAutoSave} from './account/last.js';
 import {useGameSound} from './sound.js';
 const CS=32;
@@ -22,7 +22,7 @@ export default function CaroGame({onHome,online}){
   const last=moves.length?moves[moves.length-1]:null,win=useMemo(()=>last?winAt(b,N,last.i,rule):null,[b,last,N,rule]);
   const draw=!win&&moves.length>=N*N,over=!!win||draw,turn=playerAt(moves.length),ai=vs==='ai';
   const meP=online?(online.seat>=0?online.seat+1:null):(ai?human:null);
-  useGameSound({n:moves.length,kind:'stone',outcome:over?(win?(meP&&last.p!==meP?'lose':'win'):'draw'):null});
+  useGameSound({n:moves.length,kind:'stone',outcome:over?(win?(meP&&last.p!==meP?'lose':'win'):'draw'):null,rec:(online?(meP?{game:'caro',mode:'online',opp:online.opp,id:online.id}:null):ai?{game:'caro',mode:'ai',lv}:null)});
   // online: follow the room's move list (X = first seat); report five-in-a-row / full board
   const fromRoom=ms=>ms.map((m,k)=>({i:+m,p:playerAt(k)})).filter(m=>Number.isInteger(m.i)&&m.i>=0&&m.i<N*N);
   const onMoves=online?online.moves.join('|'):'';
@@ -76,5 +76,5 @@ export default function CaroGame({onHome,online}){
         <label style={{display:'flex',gap:6,alignItems:'center',fontSize:14}}><input type="checkbox" checked={rule==='vn'} onChange={e=>set('rule',setRule,e.target.checked?'vn':'free')}/>{t('Blocked-both-ends rule')}</label></div>
       </>}
       <div className="note" style={{color:'#999'}}>{t(rule==='vn'?'Five in a row wins unless BOTH ends are blocked by the opponent (board edges do not block).':'Five or more in a row wins.')}</div>
-      {!online&&<div className="row"><button onClick={undo} disabled={!moves.length}>{t('Undo')}</button><button onClick={reset}>{t('New game')}</button><SaveButton game="caro" slot={L&&L.id} getSave={getSave}/></div>}
+      {!online&&<div className="row"><button onClick={undo} disabled={!moves.length}>{t('Undo')}</button><button onClick={reset}>{t('New game')}</button><SaveButton game="caro" slot={L&&L.id} getSave={getSave}/><ShareButton game="caro" getSave={getSave}/></div>}
     </div></div>}

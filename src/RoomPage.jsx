@@ -24,7 +24,7 @@ export default function RoomPage({id,onHome,onGo}){
      :e==='setup_needed'?<p>{t('The online server is not set up yet: run ')}<code>supabase/schema.sql</code>{t(' in the Supabase SQL Editor (see README), then reload.')}</p>
      :<p>{e}{t('. Check your connection and reload.')}</p>}</Msg>}
   const {room,seat}=r,labels=LABELS[room.game];
-  const online={seat,spectator:seat<0,moves:room.moves,ply:room.ply,result:room.result,config:room.config,canMove:r.canMove,both:r.both,
+  const online={id:room.id,opp:(room.players&&seat>=0?room.players[1-seat]:'')||'',seat,spectator:seat<0,moves:room.moves,ply:room.ply,result:room.result,config:room.config,canMove:r.canMove,both:r.both,
     send:r.actions.send,report:r.actions.report,
     bar:<OnlineBar room={room} seat={seat} presence={r.presence} actions={r.actions} now={r.now} getToken={r.token} applyRoom={r.applyRoom} both={r.both} labels={labels} onGo={onGo}/>};
   const props={key:id,online,onHome};

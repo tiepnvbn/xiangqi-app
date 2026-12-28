@@ -8,7 +8,7 @@ import {newGame,legalUp,pseudoUp,applyUp,inCheckUp,checkersUp,kingSq,outcomeUp,u
 import TPL from './templates.json';
 import {OnlineSetup} from './NewRoom.jsx';
 import {consumeLoad} from './account/store.js';
-import {SaveButton} from './account/AccountUI.jsx';
+import {SaveButton,ShareButton} from './account/AccountUI.jsx';
 import {useAutoSave} from './account/last.js';
 import {useGameSound} from './sound.js';
 // compact save format: board as 90 chars ('.' = empty), face-down flags as 90 x 0/1
@@ -56,7 +56,7 @@ export default function App({game='std',onHome,online:onl}){
   const noMoves=mode==='play'&&!ms.length,over=noMoves||!!res;
   const chk=mode==='play'&&(up?inCheckUp(b,hid,turn):inCheck(b,turn)),atk=chk?(up?checkersUp(b,hid,turn):checkers(b,turn)):[];
   const winnerSide=noMoves?(turn==='w'?'b':'w'):res?res.winner:null,meSide=onl?(onl.seat===0?'w':onl.seat===1?'b':null):(vs==='ai'?human:null);
-  useGameSound({n:hist.length,capture:cap,check:chk,outcome:over&&mode==='play'?(winnerSide==='w'||winnerSide==='b'?(meSide&&winnerSide!==meSide?'lose':'win'):'draw'):null});
+  useGameSound({n:hist.length,capture:cap,check:chk,outcome:over&&mode==='play'?(winnerSide==='w'||winnerSide==='b'?(meSide&&winnerSide!==meSide?'lose':'win'):'draw'):null,rec:(onl?(meSide?{game:up?'jieqi':'xiangqi',mode:'online',opp:onl.opp,id:onl.id}:null):vs==='ai'?{game:up?'jieqi':'xiangqi',mode:'ai',lv}:null)});
   const moveLocal=m=>{setHist(h=>[...h,{b,hid,turn,last,cap}]);setLast(m);setTurn(turn==='w'?'b':'w');setSel(null);setNote('');
     if(up){const r=applyUp(b,hid,m);setCap(!!r.captured);setB(r.b);setHid(r.hid);return r.revealed?`${turn==='w'?'Red':'Black'} turned over ${'AEIOU'.includes(NAME[r.revealed.toUpperCase()][0])?'an':'a'} ${NAME[r.revealed.toUpperCase()]}. `:''}
     setCap(!!b[m[1]]);setB(apply(b,m));return ''};
@@ -172,7 +172,7 @@ export default function App({game='std',onHome,online:onl}){
       {!onl&&!up&&showOn&&<OnlineSetup game="xiangqi" onGo={(id,g)=>{location.hash='#/room/'+(g||'x')+'/'+id}}/>}
       {vs==='ai'&&!showOn&&<div className="row"><select value={lv} onChange={e=>setLv(+e.target.value)}>{LEVELS.map((l,i)=><option key={i} value={i}>{t(l)}</option>)}</select>
         <select value={human} onChange={e=>setHuman(e.target.value)}><option value="w">{t('You: Red')}</option><option value="b">{t('You: Black')}</option></select></div>}
-      <div className="row">{!onl&&<button onClick={undo}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!onl&&<button onClick={()=>startVariant(variant)}>{t('New game')}</button>}{!onl&&mode==='play'&&<SaveButton game={up?'jieqi':'xiangqi'} slot={L&&L.id} getSave={getSave}/>}</div>
+      <div className="row">{!onl&&<button onClick={undo}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!onl&&<button onClick={()=>startVariant(variant)}>{t('New game')}</button>}{!onl&&mode==='play'&&<><SaveButton game={up?'jieqi':'xiangqi'} slot={L&&L.id} getSave={getSave}/><ShareButton game={up?'jieqi':'xiangqi'} getSave={getSave}/></>}</div>
       {up&&<UpInfo b={b} hid={hid}/>}
       {mode==='play'&&<><div className="hist" ref={histRef}>{mv.length===0&&<span className="note">{t('No moves yet')}</span>}
         {mv.map((t,i)=>{const first=states[0].turn,mover=i%2===0?first:first==='w'?'b':'w';

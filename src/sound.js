@@ -1,5 +1,6 @@
 // Game sounds, synthesised with the Web Audio API (no audio files to download). Settings are remembered in the browser.
 import {useEffect,useRef,useSyncExternalStore} from 'react';
+import {addResult} from './account/history.js';
 const KEY='snd_v1';
 let cfg={on:true,vol:.7,moves:true,jingles:true,vib:false};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&typeof s==='object')cfg={...cfg,...s}}catch(e){}
@@ -38,9 +39,9 @@ export function play(name,force=false){
 // Call from a game: plays a sound when a move is added to the game, and a jingle when the game ends.
 //  n = number of moves so far, kind = 'wood'|'stone', capture = the last move captured something, check = side to move is in check,
 //  outcome = null | 'win' | 'lose' | 'draw' (from the viewpoint of the person looking at the screen)
-export function useGameSound({n,kind='wood',capture=false,check=false,outcome=null,cc=0}){
+export function useGameSound({n,kind='wood',capture=false,check=false,outcome=null,cc=0,rec=null}){
   const prev=useRef({n,outcome,cc});
   useEffect(()=>{const p=prev.current;prev.current={n,outcome,cc};
     if(n>p.n){if(n-p.n>2)return;                       // a whole game being loaded or replayed: stay quiet
-      if(outcome&&!p.outcome)play(outcome);else if(check)play('check');else{const cap=capture||cc>p.cc;play(cap?(kind==='stone'?'stoneTake':'capture'):(kind==='stone'?'stone':'move'))}}
-    else if(outcome&&!p.outcome&&n===p.n)play(outcome)},[n,outcome]);}
+      if(outcome&&!p.outcome){play(outcome);if(rec)addResult({...rec,outcome,moves:n})}else if(check)play('check');else{const cap=capture||cc>p.cc;play(cap?(kind==='stone'?'stoneTake':'capture'):(kind==='stone'?'stone':'move'))}}
+    else if(outcome&&!p.outcome&&n===p.n){play(outcome);if(rec)addResult({...rec,outcome,moves:n})}},[n,outcome]);}
