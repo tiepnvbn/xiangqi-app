@@ -2,7 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {t,useLang} from './i18n.js';
 import {START,parse,parseLoose,toFen,legal,apply,inCheck,red,pseudo,checkers,kingOf,outcome} from './xq.js';
 import {detect,finishCore,recognize,decodeTemplates,corrections,packTemplate,fixCell,loadUserTemplates,addUserTemplates,clearUserTemplates} from './vision.js';
-import {notes,gameText} from './notation.js';
+import {notes,gameText,moveText} from './notation.js';
 import {makeHost} from './engineHost.js';
 import {newGame,legalUp,pseudoUp,applyUp,inCheckUp,checkersUp,kingSq,outcomeUp,unseen,FULL} from './jieqi.js';
 import TPL from './templates.json';
@@ -10,6 +10,7 @@ import {OnlineSetup} from './NewRoom.jsx';
 import {consumeLoad} from './account/store.js';
 import {SaveButton,ShareButton} from './account/AccountUI.jsx';
 import {useAutoSave} from './account/last.js';
+import {useShowMoves} from './showMoves.js';
 import {useGameSound} from './sound.js';
 import {exportRecord,parseRecord,FORMATS} from './record.js';
 // compact save format: board as 90 chars ('.' = empty), face-down flags as 90 x 0/1
@@ -81,6 +82,35 @@ export default function App({game='std',onHome,online:onl}){
     return()=>{job.current++;setBusy(false)};
   },[b,hid,turn,mode,human,lv,over,up,vs]);
   useEffect(()=>()=>{wk.current&&wk.current.terminate()},[]);
+  const [ana,setAna]=useState(()=>{try{return localStorage.getItem('ana_v1')==='1'}catch(e){return false}}),[anaRes,setAnaRes]=useState(null),awk=useRef(),ajob=useRef(0);
+  const anaOn=ana&&!up&&mode==='play'&&!onl;
+  useEffect(()=>{try{localStorage.setItem('ana_v1',ana?'1':'0')}catch(e){}},[ana]);
+  useEffect(()=>{
+    if(!anaOn){setAnaRes(null);return}
+    const k=view??(states.length-1),st=states[k],tlA=states.slice(0,k+1).map(x=>({b:x.b,turn:x.turn})),id=++ajob.current;setAnaRes(r=>r&&{...r,stale:true});
+    const tm=setTimeout(()=>{awk.current??=makeHost(()=>new Worker(new URL('./engine.worker.js',import.meta.url),{type:'module'}),()=>import('./engineTask.js').then(m=>m.runTask));
+      awk.current.run({id,analyse:true,b:st.b,turn:st.turn,timeline:tlA,ms:1800,depth:14},d=>{if(d.id!==ajob.current)return;setAnaRes(d.analysis?{...d.analysis,b:st.b,turn:st.turn}:null)})},350);
+    return()=>{clearTimeout(tm);ajob.current++};
+  },[anaOn,view,states.length,b,turn]);
+  useEffect(()=>()=>{awk.current&&awk.current.terminate()},[]);
+  const [showMv,toggleMv]=useShowMoves();
+  const [rev,setRev]=useState(null),rvk=useRef(),rvid=useRef(0);
+  useEffect(()=>{setRev(null);rvid.current++},[states[0],hist.length===0]);
+  const stopReview=()=>{rvid.current++;setRev(null)};
+  const runReview=()=>{
+    if(up||onl||mode!=='play'||n<1)return;const id=++rvid.current,N=n,sts=states.slice(),loss=Array(N).fill(null),best=Array(N).fill(null);
+    rvk.current??=makeHost(()=>new Worker(new URL('./engine.worker.js',import.meta.url),{type:'module'}),()=>import('./engineTask.js').then(m=>m.runTask));
+    setRev({done:0,total:N,loss,best});let k=0;
+    const next=()=>{if(id!==rvid.current)return;if(k>=N){setRev(r=>r&&{...r,done:N,fin:true});return}
+      const st=sts[k],mv0=sts[k+1].last;
+      rvk.current.run({id:k+1,analyse:true,all:true,b:st.b,turn:st.turn,timeline:sts.slice(0,k+1).map(x=>({b:x.b,turn:x.turn})),ms:500,depth:7},d=>{
+        if(id!==rvid.current)return;const a=d.analysis;
+        if(a&&a.lines.length&&mv0){const top=a.lines[0],pl=a.lines.find(l=>l.move[0]===mv0[0]&&l.move[1]===mv0[1]);
+          if(pl){const sg=st.turn==='w'?1:-1;loss[k]=Math.max(0,(top.score-pl.score)*sg);best[k]=top.move}}
+        k++;setRev({done:k,total:N,loss:loss.slice(),best:best.slice()});next()})};
+    next()};
+  const grade=l=>l===null||l===undefined?'':l>=300?'??':l>=150?'?':l>=70?'?!':'';
+  const revSum=rev&&rev.loss?[0,1].map(side=>{const c={'??':0,'?':0,'?!':0};rev.loss.forEach((l,i)=>{if((i%2===0?states[0].turn:states[0].turn==='w'?'b':'w')===(side===0?'w':'b')){const g=grade(l);if(g)c[g]++}});return c}):null;
   const click=i=>{
     if(mode==='edit'){
       if(b[i]&&pal!=='x'){setFix(i);return}   // tapping a piece opens a choice panel: nothing is replaced by accident
@@ -170,6 +200,9 @@ export default function App({game='std',onHome,online:onl}){
       {MARKS.map(([r,c])=><path key={'m'+r+c} d={markPath(r,c)} fill="none" stroke="#5a3a1a" strokeWidth="1.5"/>)}
       {dLast&&<><circle cx={px(dLast[0])} cy={py(dLast[0])} r="22" fill="none" stroke="#c9a000" strokeWidth="3" strokeDasharray="5 4"/>
         <circle cx={px(dLast[1])} cy={py(dLast[1])} r="27" fill="rgba(255,214,0,.35)" stroke="#e6b800" strokeWidth="3"/></>}
+      {anaOn&&anaRes&&anaRes.lines&&anaRes.lines[0]&&!over&&(()=>{const[f,t2]=anaRes.lines[0].move,x1=px(f),y1=py(f),x2=px(t2),y2=py(t2),a=Math.atan2(y2-y1,x2-x1),sx=x1+Math.cos(a)*14,sy=y1+Math.sin(a)*14,ex=x2-Math.cos(a)*12,ey=y2-Math.sin(a)*12;
+        return <g pointerEvents="none" opacity={anaRes.stale?.35:.85}><line x1={sx} y1={sy} x2={ex} y2={ey} stroke="#1e88e5" strokeWidth="6" strokeLinecap="round"/>
+          <polygon points={`${x2-Math.cos(a)*4},${y2-Math.sin(a)*4} ${ex-Math.sin(a)*9},${ey+Math.cos(a)*9} ${ex+Math.sin(a)*9},${ey-Math.cos(a)*9}`} fill="#1e88e5"/></g>})()}
       {datk.map(i=><circle key={'a'+i} cx={px(i)} cy={py(i)} r="26" fill="none" stroke="#e53935" strokeWidth="3" strokeDasharray="4 3"/>)}
       {dKing>=0&&<circle cx={px(dKing)} cy={py(dKing)} r="26" fill="rgba(229,57,53,.35)" stroke="#e53935" strokeWidth="4"><animate attributeName="r" values="24;31;24" dur="0.9s" repeatCount="indefinite"/></circle>}
       {!sv&&learnedCells.map(i=><circle key={'l'+i} cx={px(i)} cy={py(i)} r="28" fill="none" stroke="#ab47bc" strokeWidth="3" strokeDasharray="3 3"/>)}
@@ -196,11 +229,21 @@ export default function App({game='std',onHome,online:onl}){
       {vs==='ai'&&!showOn&&<div className="row"><select value={lv} onChange={e=>setLv(+e.target.value)}>{LEVELS.map((l,i)=><option key={i} value={i}>{t(l)}</option>)}</select>
         <select value={human} onChange={e=>setHuman(e.target.value)}><option value="w">{t('You: Red')}</option><option value="b">{t('You: Black')}</option></select></div>}
       <div className="row">{!onl&&<button onClick={undo}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!onl&&<button onClick={()=>startVariant(variant)}>{t('New game')}</button>}{!onl&&mode==='play'&&<><SaveButton game={up?'jieqi':'xiangqi'} slot={L&&L.id} getSave={getSave}/><ShareButton game={up?'jieqi':'xiangqi'} getSave={getSave}/></>}</div>
+      {!up&&mode==='play'&&!onl&&<div className="row"><button className={ana?'on':''} onClick={()=>setAna(a=>!a)}>{t('Analysis')}</button></div>}
+      {anaOn&&<div className="ana">{!anaRes?<span className="note">{t('Analysing…')}</span>:anaRes.lines.length===0?<span className="note">{t('No legal moves')}</span>:(()=>{
+        const sc=anaRes.lines[0].score,mate=Math.abs(sc)>25000,pct=mate?(sc>0?100:0):50+50*Math.tanh(sc/450),txt=mate?(sc>0?t('Red wins'):t('Black wins')):(sc>0?'+':'')+(sc/100).toFixed(2);
+        return <><div className="evbar" title={txt}><i style={{width:pct+'%'}}/><b>{txt}</b></div>
+          <div className="note">{t('Depth')} {anaRes.depth}{anaRes.stale?' …':''}</div>
+          <div className="cands">{anaRes.lines.slice(0,3).map((l,i)=><button key={i} className="mv" onClick={()=>{if(view===null&&!over&&(vs==='two'||turn===human)&&!onl)move(l.move)}}>{moveText(anaRes.b,l.move,anaRes.turn)} <span className="note">{(l.score>0?'+':'')+(l.score/100).toFixed(2)}</span></button>)}</div></>})()}</div>}
+      {!up&&mode==='play'&&!onl&&n>=1&&<div className="row"><button onClick={rev&&!rev.fin?stopReview:runReview}>{rev&&!rev.fin?t('Stop review')+` ${rev.done}/${rev.total}`:t('Review game')}</button></div>}
+      {rev&&revSum&&<div className="ana">{rev.fin&&<div className="note">{[t('Red'),t('Black')].map((nm,i)=>`${nm}: ${revSum[i]['??']} ?? · ${revSum[i]['?']} ? · ${revSum[i]['?!']} ?!`).join('   |   ')}</div>}
+        {rev.fin&&<div className="note">{t('??  blunder (-3.0 or worse) · ?  mistake (-1.5) · ?!  inaccuracy (-0.7)')}</div>}
+        {cur>=1&&rev.loss[cur-1]!==null&&rev.loss[cur-1]!==undefined&&grade(rev.loss[cur-1])&&rev.best[cur-1]&&<div className="note">{t('Better was')}: <button className="mv" onClick={()=>{}}>{moveText(states[cur-1].b,rev.best[cur-1],states[cur-1].turn)}</button> (−{(rev.loss[cur-1]/100).toFixed(2)})</div>}</div>}
       {up&&<UpInfo b={b} hid={hid}/>}
-      {mode==='play'&&<><div className="hist" ref={histRef}>{mv.length===0&&<span className="note">{t('No moves yet')}</span>}
+      {mode==='play'&&<>{(showMv||!!rev)&&<div className="hist" ref={histRef}>{mv.length===0&&<span className="note">{t('No moves yet')}</span>}
         {mv.map((t,i)=>{const first=states[0].turn,mover=i%2===0?first:first==='w'?'b':'w';
-          return <span key={i}>{mover==='w'&&<span className="no">{Math.floor((i+(first==='w'?0:1))/2)+1}.</span>}<button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{t}</button></span>})}</div>
-        <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button>{sv&&<button onClick={()=>setView(null)}>{t('Back to game')}</button>}</div>
+          return <span key={i}>{mover==='w'&&<span className="no">{Math.floor((i+(first==='w'?0:1))/2)+1}.</span>}<button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{t}{rev&&rev.loss&&grade(rev.loss[i])&&<b className={'gr g'+grade(rev.loss[i]).length}>{grade(rev.loss[i])}</b>}</button></span>})}</div>}
+        <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button><button className={showMv?'on':''} onClick={toggleMv}>{t(showMv?'Hide moves':'Show moves')}</button>{sv&&<button onClick={()=>setView(null)}>{t('Back to game')}</button>}</div>
         {sv&&!onl&&<div className="row"><button onClick={playFrom}>{t('Play from this position')}</button></div>}
         <div className="row">{!up&&<select value={fmt} aria-label={t('Notation')} onChange={e=>{setRecFmt(e.target.value);try{localStorage.setItem('rec_fmt',e.target.value)}catch(x){}}}>{Object.entries(FORMATS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>}<button onClick={copyMoves}>{t('Copy moves')}</button><button onClick={downloadGame}>{t('Download game')}</button>{!up&&!onl&&<button className={imp?'on':''} onClick={()=>{setImp(x=>!x);setImpMsg('')}}>{t('Import game')}</button>}</div>
         {!up&&!onl&&imp&&<div className="fixbox"><div className="note">{t('Paste a game record (Chinese, Vietnamese, WXF, ICCS/UCI, PGN, DhtmlXQ) or choose a file.')}</div>

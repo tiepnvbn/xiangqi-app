@@ -1,3 +1,4 @@
+import {useShowMoves} from './showMoves.js';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {t,useLang} from './i18n.js';
 import {Chess} from 'chess.js';
@@ -19,6 +20,7 @@ export default function ChessGame({onHome,online}){
   const [showOn,setShowOn]=useState(false),[vsRaw,setVs]=useState(()=>D&&(D.vs==='ai'||D.vs==='two')?D.vs:ld('vs','ai')),[lv,setLv]=useState(()=>Math.min(CHESS_LEVELS.length-1,Math.max(0,D&&Number.isInteger(D.lv)?D.lv:ld('lv',2)))),[human,setHuman]=useState(()=>D&&D.human==='b'?'b':'w'),[flip,setFlip]=useState(false);
   const [sel,setSel]=useState(null),[promo,setPromo]=useState(null),[view,setView]=useState(null),[busy,setBusy]=useState(false),[note,setNote]=useState(''),[msg,setMsg]=useState(''),[fenIn,setFenIn]=useState(''),[engine,setEngine]=useState('idle');
   const vs=online?'two':vsRaw;
+  const [showMv,toggleMv]=useShowMoves();
   const sf=useRef(null),histRef=useRef(null);
   // positions after every ply (index 0 = start), plus verbose move info
   const {fens,moves,game}=useMemo(()=>{const c=new Chess(startFen),fens=[c.fen()],moves=[];for(const san of hist){let m;try{m=c.move(san)}catch(e){break}moves.push(m);fens.push(c.fen())}return{fens,moves,game:c}},[startFen,hist]);
@@ -112,9 +114,9 @@ export default function ChessGame({onHome,online}){
       {ai&&!showOn&&<div className="row"><select value={lv} onChange={e=>{setLv(+e.target.value);sv('lv',+e.target.value)}}>{CHESS_LEVELS.map((l,i)=><option key={i} value={i}>{t(l.name)}</option>)}</select>
         <select value={human} onChange={e=>{setHuman(e.target.value);reset(startFen)}}><option value="w">{t('You: White')}</option><option value="b">{t('You: Black')}</option></select></div>}
       <div className="row">{!online&&<button onClick={undo} disabled={!n}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!online&&<button onClick={()=>reset()}>{t('New game')}</button>}{!online&&<><SaveButton game="chess" slot={L&&L.id} getSave={getSave}/><ShareButton game="chess" getSave={getSave}/></>}</div>
-      <div className="hist" ref={histRef}>{!n&&<span className="note">{t('No moves yet')}</span>}
-        {mvRows.map(([i,a,b])=><span key={i}><span className="no">{Math.floor((i+startTurn)/2)+1}{startTurn&&i===0?'…':'.'}</span><button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{a}</button>{b&&<button className={'mv'+(cur===i+2?' cur':'')} onClick={()=>goto(i+2)}>{b}</button>}</span>)}</div>
-      <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button>{view!==null&&<button onClick={()=>setView(null)}>{t('Back to game')}</button>}</div>
+      {showMv&&<div className="hist" ref={histRef}>{!n&&<span className="note">{t('No moves yet')}</span>}
+        {mvRows.map(([i,a,b])=><span key={i}><span className="no">{Math.floor((i+startTurn)/2)+1}{startTurn&&i===0?'…':'.'}</span><button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{a}</button>{b&&<button className={'mv'+(cur===i+2?' cur':'')} onClick={()=>goto(i+2)}>{b}</button>}</span>)}</div>}
+      <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button><button className={showMv?'on':''} onClick={toggleMv}>{t(showMv?'Hide moves':'Show moves')}</button>{view!==null&&<button onClick={()=>setView(null)}>{t('Back to game')}</button>}</div>
       {view!==null&&!online&&<div className="row"><button onClick={playFrom}>{t('Play from this position')}</button></div>}
       <div className="row"><button onClick={copy} disabled={!n}>{t('Copy PGN')}</button><button onClick={download} disabled={!n}>{t('Download PGN')}</button>{!online&&<button className={impOpen?'on':''} onClick={()=>setImpOpen(x=>!x)}>{t('Import PGN')}</button>}</div>
       {!online&&impOpen&&<div className="fixbox"><div className="note">{t('Paste a PGN game record or choose a file.')}</div>
