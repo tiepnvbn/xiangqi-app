@@ -6,6 +6,7 @@ import {OnlineSetup} from './NewRoom.jsx';
 import {makeHost} from './engineHost.js';
 import {consumeLoad} from './account/store.js';
 import {SaveButton} from './account/AccountUI.jsx';
+import {useAutoSave} from './account/last.js';
 import {useGameSound} from './sound.js';
 const CS=32;
 const ld=(k,d)=>{try{const v=localStorage.getItem('caro_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}};
@@ -47,6 +48,8 @@ export default function CaroGame({onHome,online}){
   const status=win?`${ai?(last.p===human?'You win! 🎉':'The AI wins'):`${name(last.p)} wins!`} — five in a row`:draw?'Draw: the board is full':online&&online.result!==null?'Game over':`${who(turn)} to move`+(busy?' (thinking…)':'');
   const size=N*CS,winSet=new Set(win||[]),wl=win&&win.length?[win[0],win[win.length-1]]:null,xy=i=>[(i%N)*CS+CS/2,((i/N)|0)*CS+CS/2];
   const lines=[];for(let k=0;k<=N;k++){lines.push(<path key={'h'+k} d={`M0 ${k*CS}H${size}`}/>,<path key={'v'+k} d={`M${k*CS} 0V${size}`}/>)}
+  const getSave=()=>({title:`Caro ${N}×${N} · ${moves.length} ${t('moves')}`,data:{N,rule,moves,vs:vsRaw,lv,human}});
+  useAutoSave({game:'caro',n:moves.length,over:over,online:online,getSave});
   return <div className="wrap"><div className="boardbox sq">
     <svg className="board" viewBox={`0 0 ${size} ${size}`} style={{background:'#f1e6c8'}} onMouseLeave={()=>setHover(null)}>
       <g stroke="#a89c78" strokeWidth="1">{lines}</g>
@@ -73,5 +76,5 @@ export default function CaroGame({onHome,online}){
         <label style={{display:'flex',gap:6,alignItems:'center',fontSize:14}}><input type="checkbox" checked={rule==='vn'} onChange={e=>set('rule',setRule,e.target.checked?'vn':'free')}/>{t('Blocked-both-ends rule')}</label></div>
       </>}
       <div className="note" style={{color:'#999'}}>{t(rule==='vn'?'Five in a row wins unless BOTH ends are blocked by the opponent (board edges do not block).':'Five or more in a row wins.')}</div>
-      {!online&&<div className="row"><button onClick={undo} disabled={!moves.length}>{t('Undo')}</button><button onClick={reset}>{t('New game')}</button><SaveButton game="caro" slot={L&&L.id} getSave={()=>({title:`Caro ${N}×${N} · ${moves.length} ${t('moves')}`,data:{N,rule,moves,vs:vsRaw,lv,human}})}/></div>}
+      {!online&&<div className="row"><button onClick={undo} disabled={!moves.length}>{t('Undo')}</button><button onClick={reset}>{t('New game')}</button><SaveButton game="caro" slot={L&&L.id} getSave={getSave}/></div>}
     </div></div>}

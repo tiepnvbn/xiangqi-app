@@ -9,6 +9,7 @@ import TPL from './templates.json';
 import {OnlineSetup} from './NewRoom.jsx';
 import {consumeLoad} from './account/store.js';
 import {SaveButton} from './account/AccountUI.jsx';
+import {useAutoSave} from './account/last.js';
 import {useGameSound} from './sound.js';
 // compact save format: board as 90 chars ('.' = empty), face-down flags as 90 x 0/1
 const encB=(b,h)=>({b:b.map(c=>c||'.').join(''),h:h?h.map(x=>x?1:0).join(''):''});
@@ -144,6 +145,8 @@ export default function App({game='std',onHome,online:onl}){
   const lines=[];for(let r=0;r<10;r++)lines.push([X(0),Y(r),X(8),Y(r)]);
   for(let c=0;c<9;c++){if(c===0||c===8)lines.push([X(c),Y(0),X(c),Y(9)]);else lines.push([X(c),Y(0),X(c),Y(4)],[X(c),Y(5),X(c),Y(9)])}
   [[3,0,5,2],[5,0,3,2],[3,7,5,9],[5,7,3,9]].forEach(([a,r,c,s])=>lines.push([X(a),Y(r),X(c),Y(s)]));
+  const getSave=()=>({title:`${t(up?'Jieqi':'Xiangqi')} · ${hist.length} ${t('moves')}`,data:{...encB(b,hid),turn,last,cap,vs:vsRaw,lv,human,hist:hist.map(h=>({...encB(h.b,h.hid),turn:h.turn,last:h.last,cap:!!h.cap}))}});
+  useAutoSave({game:up?'jieqi':'xiangqi',n:hist.length,over:over&&mode==='play',online:onl,getSave});
   return <div className="wrap"><div className="boardbox">
     <svg className="board" viewBox="0 0 460 510">
       {lines.map((l,i)=><line key={i} x1={l[0]} y1={l[1]} x2={l[2]} y2={l[3]} stroke="#5a3a1a" strokeWidth="1.5"/>)}
@@ -169,7 +172,7 @@ export default function App({game='std',onHome,online:onl}){
       {!onl&&!up&&showOn&&<OnlineSetup game="xiangqi" onGo={(id,g)=>{location.hash='#/room/'+(g||'x')+'/'+id}}/>}
       {vs==='ai'&&!showOn&&<div className="row"><select value={lv} onChange={e=>setLv(+e.target.value)}>{LEVELS.map((l,i)=><option key={i} value={i}>{t(l)}</option>)}</select>
         <select value={human} onChange={e=>setHuman(e.target.value)}><option value="w">{t('You: Red')}</option><option value="b">{t('You: Black')}</option></select></div>}
-      <div className="row">{!onl&&<button onClick={undo}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!onl&&<button onClick={()=>startVariant(variant)}>{t('New game')}</button>}{!onl&&mode==='play'&&<SaveButton game={up?'jieqi':'xiangqi'} slot={L&&L.id} getSave={()=>({title:`${t(up?'Jieqi':'Xiangqi')} · ${hist.length} ${t('moves')}`,data:{...encB(b,hid),turn,last,cap,vs:vsRaw,lv,human,hist:hist.map(h=>({...encB(h.b,h.hid),turn:h.turn,last:h.last,cap:!!h.cap}))}})}/>}</div>
+      <div className="row">{!onl&&<button onClick={undo}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!onl&&<button onClick={()=>startVariant(variant)}>{t('New game')}</button>}{!onl&&mode==='play'&&<SaveButton game={up?'jieqi':'xiangqi'} slot={L&&L.id} getSave={getSave}/>}</div>
       {up&&<UpInfo b={b} hid={hid}/>}
       {mode==='play'&&<><div className="hist" ref={histRef}>{mv.length===0&&<span className="note">{t('No moves yet')}</span>}
         {mv.map((t,i)=>{const first=states[0].turn,mover=i%2===0?first:first==='w'?'b':'w';

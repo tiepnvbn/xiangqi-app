@@ -5,6 +5,7 @@ import {OnlineSetup} from './NewRoom.jsx';
 import {Stockfish,CHESS_LEVELS} from './stockfishClient.js';
 import {consumeLoad} from './account/store.js';
 import {SaveButton} from './account/AccountUI.jsx';
+import {useAutoSave} from './account/last.js';
 import {useGameSound} from './sound.js';
 const GLYPH={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 const FILES='abcdefgh',START_FEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -78,6 +79,8 @@ export default function ChessGame({onHome,online}){
   const sq=[];for(let r=0;r<8;r++)for(let c=0;c<8;c++){const f=fl?7-c:c,rk=fl?7-r:r,name=FILES[f]+(8-rk);sq.push({name,x:c*50,y:r*50,dark:(f+rk)%2===1})}
   const mvRows=[];for(let i=0;i<hist.length;i+=2)mvRows.push([i,hist[i],hist[i+1]]);
   const startTurn=new Chess(startFen).turn()==='b'?1:0;   // black to move in a loaded FEN: first SAN belongs to Black
+  const getSave=()=>({title:`${t('Chess')} · ${hist.length} ${t('moves')}`,data:{startFen,hist,vs:vsRaw,lv,human}});
+  useAutoSave({game:'chess',n:hist.length,over:over,online:online,getSave});
   return <div className="wrap"><div className="boardbox sq">
     <svg className="board" viewBox="0 0 400 400" style={{background:'#b58863'}}>
       {sq.map(s=><rect key={s.name} x={s.x} y={s.y} width="50" height="50" fill={s.dark?'#b58863':'#f0d9b5'} onClick={()=>click(s.name)}/>)}
@@ -104,7 +107,7 @@ export default function ChessGame({onHome,online}){
       {!online&&showOn&&<OnlineSetup game="chess" onGo={(id,g)=>{location.hash='#/room/'+(g||'x')+'/'+id}}/>}
       {ai&&!showOn&&<div className="row"><select value={lv} onChange={e=>{setLv(+e.target.value);sv('lv',+e.target.value)}}>{CHESS_LEVELS.map((l,i)=><option key={i} value={i}>{t(l.name)}</option>)}</select>
         <select value={human} onChange={e=>{setHuman(e.target.value);reset(startFen)}}><option value="w">{t('You: White')}</option><option value="b">{t('You: Black')}</option></select></div>}
-      <div className="row">{!online&&<button onClick={undo} disabled={!n}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!online&&<button onClick={()=>reset()}>{t('New game')}</button>}{!online&&<SaveButton game="chess" slot={L&&L.id} getSave={()=>({title:`${t('Chess')} · ${hist.length} ${t('moves')}`,data:{startFen,hist,vs:vsRaw,lv,human}})}/>}</div>
+      <div className="row">{!online&&<button onClick={undo} disabled={!n}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!online&&<button onClick={()=>reset()}>{t('New game')}</button>}{!online&&<SaveButton game="chess" slot={L&&L.id} getSave={getSave}/>}</div>
       <div className="hist" ref={histRef}>{!n&&<span className="note">{t('No moves yet')}</span>}
         {mvRows.map(([i,a,b])=><span key={i}><span className="no">{Math.floor((i+startTurn)/2)+1}{startTurn&&i===0?'…':'.'}</span><button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{a}</button>{b&&<button className={'mv'+(cur===i+2?' cur':'')} onClick={()=>goto(i+2)}>{b}</button>}</span>)}</div>
       <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button>{view!==null&&<button onClick={()=>setView(null)}>{t('Back to game')}</button>}</div>

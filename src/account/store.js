@@ -74,5 +74,6 @@ export const saves={list:()=>be.list(),del:id=>be.del(id),save:o=>be.save(o),get
 // ---- opening a saved game: remember it, go to the game's page (the game reads it when it starts)
 let pending=null;
 export const consumeLoad=game=>{if(pending&&pending.game===game){const p=pending;pending=null;return p}return null};
-export async function openSaved(row){const full=row.data?row:await saves.get(row.id);pending={game:full.game,id:full.id,data:full.data};closeAccount();
-  const want='#/'+GAME_ROUTE[full.game];if(location.hash===want)window.dispatchEvent(new Event('xq-load'));else location.hash=want}
+export function openData(game,data,id=null){pending={game,id,data};closeAccount();
+  const want='#/'+GAME_ROUTE[game];if(location.hash===want)window.dispatchEvent(new Event('xq-load'));else location.hash=want}
+export async function openSaved(row){const full=row.data?row:await saves.get(row.id);openData(full.game,full.data,full.id)}

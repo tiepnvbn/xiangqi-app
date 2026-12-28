@@ -116,6 +116,9 @@ const VI={
 "Test move":"Thử tiếng đi quân",
 "Test capture":"Thử tiếng ăn quân",
 "Test win":"Thử nhạc thắng",
+"Continue":"Tiếp tục",
+"Resume":"Chơi tiếp",
+"Dismiss":"Bỏ qua",
 };
 const nm=s=>VI[s]||s;
 const ord=(x)=>x;
@@ -236,6 +239,9 @@ const ZH={
 "Test move":"试听走子",
 "Test capture":"试听吃子",
 "Test win":"试听胜利",
+"Continue":"继续",
+"Resume":"继续玩",
+"Dismiss":"忽略",
 };
 const RULES_ZH=[
  [/^Komi ([\d.]+)$/,(m,a)=>`贴目 ${a}`],

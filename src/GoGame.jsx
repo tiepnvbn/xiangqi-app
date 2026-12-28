@@ -6,6 +6,7 @@ import {OnlineSetup} from './NewRoom.jsx';
 import {makeHost} from './engineHost.js';
 import {consumeLoad} from './account/store.js';
 import {SaveButton} from './account/AccountUI.jsx';
+import {useAutoSave} from './account/last.js';
 import {useGameSound} from './sound.js';
 const CS=32,KOMIS=[0,5.5,6.5,7,7.5];
 const ld=(k,d)=>{try{const v=localStorage.getItem('go_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}};
@@ -64,6 +65,8 @@ export default function GoGame({onHome,online}){
   const lines=[];for(let k=0;k<N;k++){lines.push(<path key={'h'+k} d={`M${CS} ${(k+1)*CS}H${N*CS}`}/>,<path key={'v'+k} d={`M${(k+1)*CS} ${CS}V${N*CS}`}/>)}
   const stars=(STARS[N]||[]).flatMap(r=>(STARS[N]||[]).map(c=>[r,c]));
   const canPlay=!ended&&!busy&&(!ai||turn===human)&&(!online||(!online.spectator&&online.both&&online.canMove&&turn===online.seat+1));
+  const getSave=()=>({title:`Go ${N}×${N} · ${moves.length} ${t('moves')}`,data:{N,komi,moves,vs:vsRaw,lv,human}});
+  useAutoSave({game:'go',n:moves.length,over:ended,online:online,getSave});
   return <div className="wrap"><div className="boardbox sq">
     <svg className="board" viewBox={`0 0 ${size} ${size}`} style={{background:'#dcb35c'}} onMouseLeave={()=>setHover(null)}>
       <g stroke="#6b4e1e" strokeWidth="1.2">{lines}</g>
@@ -93,6 +96,6 @@ export default function GoGame({onHome,online}){
       {scoring&&<div className="row"><button className="on" onClick={()=>setConfirmed(true)}>{t('Confirm result')}</button><button onClick={resume}>{t('Resume play')}</button></div>}
       {!ended&&<div className="row"><button onClick={pass} disabled={!canPlay}>{t('Pass')}</button>{!online&&<button onClick={undo} disabled={!moves.length}>{t('Undo')}</button>}{!online&&<button onClick={reset}>{t('New game')}</button>}</div>}
       {ended&&!online&&<div className="row"><button onClick={undo} disabled={!moves.length}>{t('Undo')}</button><button onClick={reset}>{t('New game')}</button></div>}
-      {!online&&<div className="row"><SaveButton game="go" slot={L&&L.id} getSave={()=>({title:`Go ${N}×${N} · ${moves.length} ${t('moves')}`,data:{N,komi,moves,vs:vsRaw,lv,human}})}/></div>}
+      {!online&&<div className="row"><SaveButton game="go" slot={L&&L.id} getSave={getSave}/></div>}
       <div className="note" style={{color:'#999'}}>{t(online?'Online games count every stone left on the board as alive: capture dead stones before you pass.':'Area scoring: stones plus surrounded empty points, with komi for White. Two passes in a row end the game.')}</div>
     </div></div>}

@@ -8,6 +8,12 @@ import NewRoom from './NewRoom.jsx';
 import ChessGame from './ChessGame.jsx';
 import GoGame from './GoGame.jsx';
 import Legal,{legalPage} from './Legal.jsx';
+import {getLast,clearLast} from './account/last.js';
+import {openData} from './account/store.js';
+import {useLang as useL} from './i18n.js';
+const ago=(ts,lang)=>{try{const s=Math.max(1,Math.round((Date.now()-ts)/1000)),f=new Intl.RelativeTimeFormat(lang,{numeric:'auto'});return s<3600?f.format(-Math.max(1,Math.round(s/60)),'minute'):s<86400?f.format(-Math.round(s/3600),'hour'):f.format(-Math.round(s/86400),'day')}catch(e){return''}};
+function Continue(){const lang=useL(),[,force]=useState(0),l=getLast(),g=l&&GAMES.find(x=>x.id===l.game);if(!g)return null;
+  return <div className="resume"><div className="t"><small>{t('Continue')}</small><b>{l.title}</b><span>{ago(l.ts,lang)}</span></div><button className="on" onClick={()=>openData(l.game,l.data)}>{t('Resume')}</button><button aria-label={t('Dismiss')} onClick={()=>{clearLast();force(n=>n+1)}} className="x">✕</button></div>}
 const read=()=>(typeof location==='undefined'?'':location.hash.replace(/^#\/?/,''));
 // Hand-drawn icons (no external images, no text characters)
 const Disc=({cx,cy,r=15,fill,ring,children})=><g><circle cx={cx} cy={cy} r={r} fill={fill} stroke={ring} strokeWidth="3"/><circle cx={cx} cy={cy} r={r-5} fill="none" stroke={ring} strokeWidth="1.5" opacity=".7"/>{children}</g>;
@@ -43,6 +49,7 @@ export default function Hub(){
   if(route==='caro')return <CaroGame key={nonce} onHome={()=>go('')}/>;
   if(route==='go')return <GoGame key={nonce} onHome={()=>go('')}/>;
   return <main className="hub"><header><h1>{t('Board Games')}</h1><p>{t('Pick a game. Everything runs on your device and works offline.')}</p></header>
+    <Continue/>
     <div className="cards">{GAMES.map(g=>{const Icon=ICONS[g.id];return <a key={g.id} className="card" href={'#/'+g.id} style={{'--accent':g.color}}>
       <div className="ico"><Icon/></div><div className="ct"><h2>{t(g.title)}</h2><div className="sub">{t(g.sub)}</div><p>{t(g.desc)}</p>
       <div className="tags">{g.tags.map(x=><span key={x} className={x==='new'?'tag new':'tag'}>{t(x)}</span>)}</div></div></a>})}</div>
