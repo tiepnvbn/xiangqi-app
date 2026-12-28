@@ -149,6 +149,14 @@ export default function App({game='std',onHome,online:onl}){
   useAutoSave({game:up?'jieqi':'xiangqi',n:hist.length,over:over&&mode==='play',online:onl,getSave});
   return <div className="wrap"><div className="boardbox">
     <svg className="board" viewBox="0 0 460 510">
+      <defs>
+        <linearGradient id="xq-bd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f0d8a4"/><stop offset=".6" stopColor="#e6c78c"/><stop offset="1" stopColor="#d6b073"/></linearGradient>
+        <radialGradient id="xq-top" cx=".35" cy=".3" r=".85"><stop offset="0" stopColor="#fff6dc"/><stop offset=".6" stopColor="#f0d9a3"/><stop offset="1" stopColor="#d4b073"/></radialGradient>
+        <radialGradient id="xq-hid" cx=".35" cy=".3" r=".85"><stop offset="0" stopColor="#d9b07a"/><stop offset=".6" stopColor="#b98b52"/><stop offset="1" stopColor="#8f6733"/></radialGradient>
+        <linearGradient id="xq-side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#b88a4e"/><stop offset="1" stopColor="#6e4a22"/></linearGradient>
+        <filter id="xq-blur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.4"/></filter>
+      </defs>
+      <rect width="460" height="510" fill="url(#xq-bd)"/>
       {lines.map((l,i)=><line key={i} x1={l[0]} y1={l[1]} x2={l[2]} y2={l[3]} stroke="#5a3a1a" strokeWidth="1.5"/>)}
       {MARKS.map(([r,c])=><path key={'m'+r+c} d={markPath(r,c)} fill="none" stroke="#5a3a1a" strokeWidth="1.5"/>)}
       {dLast&&<><circle cx={px(dLast[0])} cy={py(dLast[0])} r="22" fill="none" stroke="#c9a000" strokeWidth="3" strokeDasharray="5 4"/>
@@ -159,9 +167,15 @@ export default function App({game='std',onHome,online:onl}){
       {fix!==null&&<circle cx={px(fix)} cy={py(fix)} r="28" fill="none" stroke="#1e88e5" strokeWidth="3" strokeDasharray="5 3"/>}
       {db.map((p,i)=>{const cx=px(i),cy=py(i);return <g key={i} onClick={()=>click(i)} style={{cursor:'pointer'}}>
         <circle cx={cx} cy={cy} r="23" fill="transparent"/>
-        {p&&<><circle cx={cx} cy={cy} r="21" fill={dHid[i]?'#b98b52':'#f6e3b4'} stroke={sel===i?'#2a7':!sv&&flags.includes(i)?'#f80':red(p)?'#b22':'#222'} strokeWidth={sel===i||(!sv&&flags.includes(i))?4:2}/>
-        {dHid[i]?<><circle cx={cx} cy={cy} r="15" fill="none" stroke={red(p)?'#b22':'#222'} strokeWidth="1.5" opacity=".6"/><text x={cx} y={cy+8} textAnchor="middle" fontSize="22" fontWeight="700" fill={red(p)?'#b22':'#222'}>?</text></>
-        :<text x={cx} y={cy+8} textAnchor="middle" fontSize="24" fontWeight="700" fill={red(p)?'#b22':'#222'}>{glyph(p)}</text>}</>}
+        {p&&(()=>{const lift=sel===i?4:0,col=red(p)?'#b22':'#222',ring=sel===i?'#2a7':!sv&&flags.includes(i)?'#f80':null;return <g pointerEvents="none">
+          <ellipse cx={cx+2} cy={cy+(lift?9:6)} rx={lift?21:20} ry={lift?15:14} fill="#000" opacity={lift?.28:.38} filter="url(#xq-blur)"/>
+          <g transform={`translate(0 ${-lift})`}>
+            <circle cx={cx} cy={cy+3} r="21.5" fill="url(#xq-side)" stroke="#4a3118" strokeWidth="1"/>
+            <circle cx={cx} cy={cy-0.5} r="21" fill={dHid[i]?'url(#xq-hid)':'url(#xq-top)'} stroke={ring||'#7c5a2c'} strokeWidth={ring?4:1.3}/>
+            <circle cx={cx} cy={cy-0.5} r="16.5" fill="none" stroke={col} strokeWidth="1.4" opacity=".75"/>
+            <ellipse cx={cx-6} cy={cy-9} rx="10" ry="5" fill="#fff" opacity=".28" transform={`rotate(-25 ${cx-6} ${cy-9})`}/>
+            {dHid[i]?<><text x={cx+.8} y={cy+8.8} textAnchor="middle" fontSize="22" fontWeight="700" fill="#fff" opacity=".35">?</text><text x={cx} y={cy+8} textAnchor="middle" fontSize="22" fontWeight="700" fill={col}>?</text></>
+            :<><text x={cx+.8} y={cy+8.6} textAnchor="middle" fontSize="23" fontWeight="700" fill="#fff" opacity=".55">{glyph(p)}</text><text x={cx} y={cy+7.8} textAnchor="middle" fontSize="23" fontWeight="700" fill={col}>{glyph(p)}</text></>}</g></g>})()}
         {!sv&&targets.includes(i)&&<circle cx={cx} cy={cy} r="7" fill="#2a7" opacity=".7" pointerEvents="none"/>}</g>})}
     </svg></div>
     <div className="panel">

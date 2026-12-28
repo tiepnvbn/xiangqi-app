@@ -69,12 +69,21 @@ export default function GoGame({onHome,online}){
   useAutoSave({game:'go',n:moves.length,over:ended,online:online,getSave});
   return <div className="wrap"><div className="boardbox sq">
     <svg className="board" viewBox={`0 0 ${size} ${size}`} style={{background:'#dcb35c'}} onMouseLeave={()=>setHover(null)}>
+      <defs>
+        <linearGradient id="go-bd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#e8c47f"/><stop offset=".55" stopColor="#dcb35c"/><stop offset="1" stopColor="#c99d4d"/></linearGradient>
+        <radialGradient id="go-b" cx=".34" cy=".3" r=".85"><stop offset="0" stopColor="#6d6d72"/><stop offset=".45" stopColor="#222226"/><stop offset="1" stopColor="#050506"/></radialGradient>
+        <radialGradient id="go-w" cx=".34" cy=".3" r=".9"><stop offset="0" stopColor="#ffffff"/><stop offset=".6" stopColor="#eeeae0"/><stop offset="1" stopColor="#bdb7a8"/></radialGradient>
+        <filter id="go-blur" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="1.8"/></filter>
+      </defs>
+      <rect width={size} height={size} fill="url(#go-bd)"/>
       <g stroke="#6b4e1e" strokeWidth="1.2">{lines}</g>
       <g fill="#6b4e1e">{stars.map(([r,c])=><circle key={r+'-'+c} cx={(c+1)*CS} cy={(r+1)*CS} r="3.2"/>)}</g>
       {Array.from({length:N*N},(_,i)=>{const[cx,cy]=P(i),v=b[i],isDead=dead.has(i)&&!online;const own=score&&!v&&score.owner[i];
         return <g key={i} onClick={()=>click(i)} onMouseEnter={()=>setHover(i)} style={{cursor:(scoring&&v)||(!v&&canPlay)?'pointer':'default'}}>
           <rect x={cx-CS/2} y={cy-CS/2} width={CS} height={CS} fill="transparent"/>
-          {v>0&&<circle cx={cx} cy={cy} r={CS/2-2} fill={v===1?'#1b1b1b':'#f6f4ee'} stroke={v===1?'#000':'#777'} strokeWidth="1.2" opacity={isDead?.35:1}/>}
+          {v>0&&<g opacity={isDead?.35:1} pointerEvents="none"><ellipse cx={cx+2} cy={cy+3.5} rx={CS/2-2} ry={CS/2-3} fill="#000" opacity=".4" filter="url(#go-blur)"/>
+            <circle cx={cx} cy={cy} r={CS/2-1.5} fill={v===1?'url(#go-b)':'url(#go-w)'} stroke={v===1?'#000':'#8d8778'} strokeWidth=".8"/>
+            <ellipse cx={cx-4} cy={cy-5} rx="5" ry="3" fill="#fff" opacity={v===1?.28:.7} transform={`rotate(-30 ${cx-4} ${cy-5})`}/></g>}
           {own>0&&<rect x={cx-5} y={cy-5} width="10" height="10" fill={own===1?'#111':'#fff'} stroke="#555" strokeWidth=".8" opacity=".85"/>}
           {isDead&&v>0&&<path d={`M${cx-6} ${cy-6}L${cx+6} ${cy+6}M${cx+6} ${cy-6}L${cx-6} ${cy+6}`} stroke="#d33" strokeWidth="2.5"/>}
           {last&&!last.pass&&last.i===i&&<circle cx={cx} cy={cy} r="6" fill="none" stroke={v===1?'#fff':'#c00'} strokeWidth="2"/>}
