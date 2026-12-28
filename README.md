@@ -155,3 +155,7 @@ Setup in Supabase: re-run `supabase/schema.sql`; Authentication → URL Configur
 - Speaker button (bottom-right) opens sound settings; sounds are synthesised in the browser.
 - The home page shows "Continue" for your last unfinished local game; "Stats & history" lists finished games (stored on the device).
 - **Share** next to **Save game** copies a link that opens the same position on another device.
+
+## Game records (kỳ phổ)
+
+Xiangqi: **Import game** reads Chinese notation (炮二平五), Vietnamese (Pháo 2 bình 5, P2.5), WXF (C2=5), ICCS/UCI coordinates (h2e2, `position fen … moves …`), DhtmlXQ, PGN headers and FEN; **Copy moves / Download game** write Vietnamese, Chinese, WXF or ICCS. Chess: PGN import/export. Not supported yet: binary `.xqf` (XQStudio) files. Code: `src/record.js`, tests: `src/test.record.js` (random-game round trips).

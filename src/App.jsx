@@ -12,6 +12,7 @@ import {SaveButton,ShareButton} from './account/AccountUI.jsx';
 import {useAutoSave} from './account/last.js';
 import {useShowMoves} from './showMoves.js';
 import {useGameSound} from './sound.js';
+import {exportRecord,parseRecord,FORMATS} from './record.js';
 // compact save format: board as 90 chars ('.' = empty), face-down flags as 90 x 0/1
 const encB=(b,h)=>({b:b.map(c=>c||'.').join(''),h:h?h.map(x=>x?1:0).join(''):''});
 const decB=o=>{if(!o||typeof o.b!=='string'||o.b.length!==90)return null;return{b:o.b.split('').map(c=>c==='.'?'':c),hid:typeof o.h==='string'&&o.h.length===90?o.h.split('').map(c=>c==='1'):Array(90).fill(false)}};
@@ -162,7 +163,15 @@ export default function App({game='std',onHome,online:onl}){
   const fl=flip!==((vs==='ai'&&human==='b')||(!!onl&&onl.seat===1)),px=i=>X(fl?8-i%9:i%9),py=i=>Y(fl?9-((i/9)|0):((i/9)|0));
   const mv=useMemo(()=>up?upNotes(states):notes(states),[states,up]);
   const resStr=res?(res.winner==='w'?'1-0':res.winner==='b'?'0-1':'1/2-1/2'):noMoves?(turn==='w'?'0-1':'1-0'):'*';
-  const exportText=()=>up?upGameText(mv,resStr):gameText(states,resStr,new Date().toISOString().slice(0,10).replace(/-/g,'.'));
+  const lang=useLang(),[recFmt,setRecFmt]=useState(()=>{try{return localStorage.getItem('rec_fmt')}catch(e){return null}}),fmt=FORMATS[recFmt]?recFmt:lang==='vi'?'vi':lang==='zh'?'cn':'wxf';
+  const [imp,setImp]=useState(false),[impText,setImpText]=useState(''),[impMsg,setImpMsg]=useState('');
+  const exportText=()=>up?upGameText(mv,resStr):exportRecord(fmt,{fen:toFen(states[0].b,states[0].turn),moves:states.slice(1).map(x=>x.last).filter(Boolean),result:resStr,meta:{date:new Date().toISOString().slice(0,10).replace(/-/g,'.')}});
+  // load a game record: shown from the first move so it can be stepped through; "Play from this position" continues it
+  const loadRecord=txt=>{const r=parseRecord(txt);if(!r.count){setImpMsg(r.error==='no moves found'?'No moves found in this text.':r.error||'No moves found in this text.');return}
+    const p=parse(r.fen);let cb=p.b,ct=p.turn,lh=[],ll=null,cc=false;for(const [f,t2] of r.moves){lh.push({b:cb,hid:NO_HID,turn:ct,last:ll,cap:cc});cc=!!cb[t2];ll=[f,t2];cb=apply(cb,[f,t2]);ct=ct==='w'?'b':'w'}
+    setMode('play');setVsRaw('two');setHist(lh);setB(cb);setHid(NO_HID);setTurn(ct);setLast(ll);setCap(cc);setSel(null);setNote('');setView(0);setMsg('');
+    setImpMsg(`${r.count} ${t('moves')} ${t('loaded.')}`+(r.error?' '+t('Stopped at')+' '+r.error.replace(/^move (\d+)/,(m0,n)=>t('move')+' '+n):''));setImp(false)};
+  const importFile=async f=>{if(!f)return;try{setImpText(await f.text())}catch(e){setImpMsg('Could not read the file.')}};
   const copyMoves=async()=>{try{await navigator.clipboard.writeText(exportText());setMsg('Game copied to the clipboard.')}catch(e){setMsg('Could not copy; use Download game instead.')}};
   const downloadGame=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([exportText()],{type:'text/plain'}));a.download=up?'co-up-game.txt':'xiangqi-game.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
   const playFrom=()=>{if(view===null)return;const st=states[view];setHist(hist.slice(0,view));setB(st.b);setHid(st.hid||NO_HID);setTurn(st.turn);setLast(st.last);setCap(!!st.cap);setView(null);setSel(null);setNote('')};
@@ -236,7 +245,11 @@ export default function App({game='std',onHome,online:onl}){
           return <span key={i}>{mover==='w'&&<span className="no">{Math.floor((i+(first==='w'?0:1))/2)+1}.</span>}<button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{t}{rev&&rev.loss&&grade(rev.loss[i])&&<b className={'gr g'+grade(rev.loss[i]).length}>{grade(rev.loss[i])}</b>}</button></span>})}</div>}
         <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button><button className={showMv?'on':''} onClick={toggleMv}>{t(showMv?'Hide moves':'Show moves')}</button>{sv&&<button onClick={()=>setView(null)}>{t('Back to game')}</button>}</div>
         {sv&&!onl&&<div className="row"><button onClick={playFrom}>{t('Play from this position')}</button></div>}
-        <div className="row"><button onClick={copyMoves}>{t('Copy moves')}</button><button onClick={downloadGame}>{t('Download game')}</button></div></>}
+        <div className="row">{!up&&<select value={fmt} aria-label={t('Notation')} onChange={e=>{setRecFmt(e.target.value);try{localStorage.setItem('rec_fmt',e.target.value)}catch(x){}}}>{Object.entries(FORMATS).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>}<button onClick={copyMoves}>{t('Copy moves')}</button><button onClick={downloadGame}>{t('Download game')}</button>{!up&&!onl&&<button className={imp?'on':''} onClick={()=>{setImp(x=>!x);setImpMsg('')}}>{t('Import game')}</button>}</div>
+        {!up&&!onl&&imp&&<div className="fixbox"><div className="note">{t('Paste a game record (Chinese, Vietnamese, WXF, ICCS/UCI, PGN, DhtmlXQ) or choose a file.')}</div>
+          <textarea value={impText} onChange={e=>setImpText(e.target.value)} rows={6} placeholder={'1. Pháo 2 bình 5   Mã 8 tiến 7\n2. 炮二平五 馬8進7\n3. C2=5 H8+7'} style={{width:'100%',boxSizing:'border-box',background:'#17130f',color:'#eee',border:'1px solid #352e25',borderRadius:12,padding:8}}/>
+          <div className="row"><input type="file" accept=".txt,.pgn,.xq,.dhtmlxq,text/plain" onChange={e=>{const f=e.target.files[0];e.target.value='';importFile(f)}}/><button className="on" onClick={()=>loadRecord(impText)}>{t('Load')}</button></div></div>}
+        {impMsg&&<div className="note">{t(impMsg)}</div>}</>}
       {mode==='edit'&&<>
         {fix!==null&&b[fix]&&(()=>{const inf=scanInfo.current&&scanInfo.current[fix],isRed=b[fix]===b[fix].toUpperCase(),order=[...new Set([...(inf?[inf.cls,...inf.alts]:[]),...'KABNRCP'])];
           return <div className="fixbox"><div className="note">{t(inf&&flags.includes(fix)?'Unsure piece: what is it?':'Change this piece to:')}</div>
