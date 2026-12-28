@@ -104,6 +104,18 @@ const VI={
 "If this email has an account, we sent a link to reset the password.":"Nếu email này có tài khoản, chúng tôi đã gửi liên kết đặt lại mật khẩu.",
 "Privacy":"Quyền riêng tư",
 "Terms":"Điều khoản",
+"Sound":"Âm thanh",
+"Volume":"Âm lượng",
+"Master switch for all game sounds":"Công tắc chung cho mọi âm thanh trò chơi",
+"Move & capture sounds":"Âm thanh đi quân và ăn quân",
+"Wood click, stone tap":"Tiếng gỗ, tiếng đặt quân cờ",
+"Check & game-over jingles":"Nhạc chiếu tướng và kết thúc ván",
+"Check, win, lose, draw":"Chiếu, thắng, thua, hòa",
+"Vibration":"Rung",
+"Phones only":"Chỉ trên điện thoại",
+"Test move":"Thử tiếng đi quân",
+"Test capture":"Thử tiếng ăn quân",
+"Test win":"Thử nhạc thắng",
 };
 const nm=s=>VI[s]||s;
 const ord=(x)=>x;
@@ -212,6 +224,18 @@ const ZH={
 "If this email has an account, we sent a link to reset the password.":"如果该邮箱已有账号，我们已发送重置密码的链接。",
 "Privacy":"隐私",
 "Terms":"条款",
+"Sound":"声音",
+"Volume":"音量",
+"Master switch for all game sounds":"所有游戏声音的总开关",
+"Move & capture sounds":"走子和吃子音效",
+"Wood click, stone tap":"木头敲击声、落子声",
+"Check & game-over jingles":"将军和终局提示音",
+"Check, win, lose, draw":"将军、胜、负、和",
+"Vibration":"震动",
+"Phones only":"仅限手机",
+"Test move":"试听走子",
+"Test capture":"试听吃子",
+"Test win":"试听胜利",
 };
 const RULES_ZH=[
  [/^Komi ([\d.]+)$/,(m,a)=>`贴目 ${a}`],

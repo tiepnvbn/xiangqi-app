@@ -9,6 +9,7 @@ import TPL from './templates.json';
 import {OnlineSetup} from './NewRoom.jsx';
 import {consumeLoad} from './account/store.js';
 import {SaveButton} from './account/AccountUI.jsx';
+import {useGameSound} from './sound.js';
 // compact save format: board as 90 chars ('.' = empty), face-down flags as 90 x 0/1
 const encB=(b,h)=>({b:b.map(c=>c||'.').join(''),h:h?h.map(x=>x?1:0).join(''):''});
 const decB=o=>{if(!o||typeof o.b!=='string'||o.b.length!==90)return null;return{b:o.b.split('').map(c=>c==='.'?'':c),hid:typeof o.h==='string'&&o.h.length===90?o.h.split('').map(c=>c==='1'):Array(90).fill(false)}};
@@ -53,6 +54,8 @@ export default function App({game='std',onHome,online:onl}){
   const res=useMemo(()=>mode==='play'&&ms.length?(up?outcomeUp(tl):outcome(tl)):null,[tl,mode,ms,up]);
   const noMoves=mode==='play'&&!ms.length,over=noMoves||!!res;
   const chk=mode==='play'&&(up?inCheckUp(b,hid,turn):inCheck(b,turn)),atk=chk?(up?checkersUp(b,hid,turn):checkers(b,turn)):[];
+  const winnerSide=noMoves?(turn==='w'?'b':'w'):res?res.winner:null,meSide=onl?(onl.seat===0?'w':onl.seat===1?'b':null):(vs==='ai'?human:null);
+  useGameSound({n:hist.length,capture:cap,check:chk,outcome:over&&mode==='play'?(winnerSide==='w'||winnerSide==='b'?(meSide&&winnerSide!==meSide?'lose':'win'):'draw'):null});
   const moveLocal=m=>{setHist(h=>[...h,{b,hid,turn,last,cap}]);setLast(m);setTurn(turn==='w'?'b':'w');setSel(null);setNote('');
     if(up){const r=applyUp(b,hid,m);setCap(!!r.captured);setB(r.b);setHid(r.hid);return r.revealed?`${turn==='w'?'Red':'Black'} turned over ${'AEIOU'.includes(NAME[r.revealed.toUpperCase()][0])?'an':'a'} ${NAME[r.revealed.toUpperCase()]}. `:''}
     setCap(!!b[m[1]]);setB(apply(b,m));return ''};
@@ -162,7 +165,7 @@ export default function App({game='std',onHome,online:onl}){
       {onHome&&<div className="row"><button onClick={onHome}>{t('← All games')}</button></div>}<h2 style={{margin:0}}>{t(up?'Jieqi (Hidden Xiangqi)':'Xiangqi')}</h2><div className="msg">{t(status)}</div>{onl&&onl.bar}{sv&&<div className="note">{t('Reviewing move ')}{view}{t(' of ')}{n}{t('. Arrow keys ◀ ▶ step through the game.')}</div>}{dchk&&(sv||!noMoves)&&<div className="warn">⚠ {dWho}{t(' general is in check!')}{!sv&&(vs==='two'||turn===human)?' Capture the attacker, block, or move the general.':''}</div>}{!online&&<div className="note">Offline: playing and photo scanning on this device still work; only the AI fallback needs a connection.</div>}{note&&<div className="note">{t(note)}</div>}<div className="msg">{t(msg)}</div>
       {!up&&!onl&&<div className="row"><button className={mode==='play'?'on':''} onClick={play}>{vs==='ai'?t('Play vs engine'):t('Play')}</button>
         <button className={mode==='edit'?'on':''} onClick={()=>{setView(null);setMode('edit')}}>{t('Set up position')}</button></div>}
-      {!onl&&<div className="row"><button className={vs==='ai'&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('ai')}}>{t('vs Engine')}</button><button className={vs==='two'&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('two')}}>{t('2 players (same screen)')}</button>{!up&&<button className={showOn?'on':''} onClick={()=>setShowOn(true)}>{t('Online')}</button>}</div>}
+      {!onl&&<div className="row seg"><button className={vs==='ai'&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('ai')}}>{t('vs Engine')}</button><button className={vs==='two'&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('two')}}>{t('2 players (same screen)')}</button>{!up&&<button className={showOn?'on':''} onClick={()=>setShowOn(true)}>{t('Online')}</button>}</div>}
       {!onl&&!up&&showOn&&<OnlineSetup game="xiangqi" onGo={(id,g)=>{location.hash='#/room/'+(g||'x')+'/'+id}}/>}
       {vs==='ai'&&!showOn&&<div className="row"><select value={lv} onChange={e=>setLv(+e.target.value)}>{LEVELS.map((l,i)=><option key={i} value={i}>{t(l)}</option>)}</select>
         <select value={human} onChange={e=>setHuman(e.target.value)}><option value="w">{t('You: Red')}</option><option value="b">{t('You: Black')}</option></select></div>}

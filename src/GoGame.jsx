@@ -6,6 +6,7 @@ import {OnlineSetup} from './NewRoom.jsx';
 import {makeHost} from './engineHost.js';
 import {consumeLoad} from './account/store.js';
 import {SaveButton} from './account/AccountUI.jsx';
+import {useGameSound} from './sound.js';
 const CS=32,KOMIS=[0,5.5,6.5,7,7.5];
 const ld=(k,d)=>{try{const v=localStorage.getItem('go_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem('go_'+k,JSON.stringify(v))}catch(e){}};
@@ -26,6 +27,8 @@ export default function GoGame({onHome,online}){
   // local games have a scoring phase (tap dead stones); online games are scored with every stone on the board counted as alive
   const scoring=ended&&!online&&!confirmed,done=ended&&(!!online||confirmed);
   const score=useMemo(()=>ended?areaScore(b,N,online?null:dead,komi):null,[ended,b,N,dead,komi,online]);
+  const meG=online?(online.seat>=0?online.seat+1:null):(ai?human:null);
+  useGameSound({n:moves.length,kind:'stone',cc:pos.caps[0]+pos.caps[1],outcome:done&&score?(meG&&score.winner!==meG?'lose':'win'):null});
   // online: follow the room's move list; report the score when both players have passed
   const fromRoom=ms=>ms.map(m=>m==='p'?'p':+m).filter(m=>m==='p'||(Number.isInteger(m)&&m>=0&&m<N*N));
   const onMoves=online?online.moves.join('|'):'';
@@ -80,7 +83,7 @@ export default function GoGame({onHome,online}){
       {score&&<div className="note">{t(`Score: Black ${score.black} · White ${score.white} + komi ${komi}`)}</div>}
       {online&&online.bar}{note&&<div className="note">{t(note)}</div>}
       <div className="note" style={{color:'#bbb'}}>{t('Move ')}{pos.ply}{last?` · ${last.pass?t('Pass'):coord(last.i,N)} (${t(name(last.p))})`:''} · {t('Captured:')} ⚫ {pos.caps[0]} ⚪ {pos.caps[1]}</div>
-      {!online&&<div className="row"><button className={ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);set('vs',setVs,'ai')}}>{t('vs AI')}</button><button className={!ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);set('vs',setVs,'two')}}>{t('2 players')}</button><button className={showOn?'on':''} onClick={()=>setShowOn(true)}>{t('Online')}</button></div>}
+      {!online&&<div className="row seg"><button className={ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);set('vs',setVs,'ai')}}>{t('vs AI')}</button><button className={!ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);set('vs',setVs,'two')}}>{t('2 players')}</button><button className={showOn?'on':''} onClick={()=>setShowOn(true)}>{t('Online')}</button></div>}
       {!online&&showOn&&<OnlineSetup game="go" onGo={(id,g)=>{location.hash='#/room/'+(g||'x')+'/'+id}}/>}
       {ai&&!showOn&&<div className="row"><select value={lv} onChange={e=>set('lv',setLv,+e.target.value)}>{GO_LEVELS.map((l,i)=><option key={i} value={i}>{t(l.name)}</option>)}</select>
         <select value={human} onChange={e=>{setHuman(+e.target.value);reset()}}><option value={1}>{t('You: Black (first)')}</option><option value={2}>{t('You: White (second)')}</option></select></div>}

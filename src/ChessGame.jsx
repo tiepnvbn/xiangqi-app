@@ -5,6 +5,7 @@ import {OnlineSetup} from './NewRoom.jsx';
 import {Stockfish,CHESS_LEVELS} from './stockfishClient.js';
 import {consumeLoad} from './account/store.js';
 import {SaveButton} from './account/AccountUI.jsx';
+import {useGameSound} from './sound.js';
 const GLYPH={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 const FILES='abcdefgh',START_FEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const ld=(k,d)=>{try{const v=localStorage.getItem('chess_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}};
@@ -22,6 +23,8 @@ export default function ChessGame({onHome,online}){
   const n=hist.length,cur=view??n,shown=useMemo(()=>view===null?game:new Chess(fens[view]),[view,game,fens]);
   const turn=game.turn(),ai=vs==='ai',lastMove=cur>0?moves[cur-1]:null;
   const over=game.isGameOver(),inChk=shown.inCheck();
+  const mate=game.isCheckmate(),winC=mate?(turn==='w'?'b':'w'):null,meC=online?(online.seat===0?'w':online.seat===1?'b':null):(ai?human:null);
+  useGameSound({n:hist.length,capture:!!(moves.length&&moves[moves.length-1].captured),check:game.inCheck(),outcome:over?(mate?(meC&&winC!==meC?'lose':'win'):'draw'):null});
   const fl=flip!==((ai&&human==='b')||(!!online&&online.seat===1));
   // online: follow the room's move list; report results the rules decide (checkmate, stalemate, draws)
   const onMoves=online?online.moves.join('|'):'';
@@ -97,7 +100,7 @@ export default function ChessGame({onHome,online}){
       {inChk&&!game.isCheckmate()&&<div className="warn">⚠ {name(shown.turn())}{t(' king is in check!')}</div>}
       {note&&<div className="note">{t(note)}</div>}{msg&&<div className="msg">{t(msg)}</div>}
       {startFen===START_FEN&&<div className="note" style={{color:'#bbb'}}>{t('Captured by Black: ')}{lost('w')||'–'}{t(' · by White: ')}{lost('b')||'–'}</div>}
-      {!online&&<div className="row"><button className={ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('ai');sv('vs','ai');reset(startFen)}}>{t('vs Engine')}</button><button className={!ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('two');sv('vs','two');reset(startFen)}}>{t('2 players')}</button><button className={showOn?'on':''} onClick={()=>setShowOn(true)}>{t('Online')}</button></div>}
+      {!online&&<div className="row seg"><button className={ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('ai');sv('vs','ai');reset(startFen)}}>{t('vs Engine')}</button><button className={!ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);setVs('two');sv('vs','two');reset(startFen)}}>{t('2 players')}</button><button className={showOn?'on':''} onClick={()=>setShowOn(true)}>{t('Online')}</button></div>}
       {!online&&showOn&&<OnlineSetup game="chess" onGo={(id,g)=>{location.hash='#/room/'+(g||'x')+'/'+id}}/>}
       {ai&&!showOn&&<div className="row"><select value={lv} onChange={e=>{setLv(+e.target.value);sv('lv',+e.target.value)}}>{CHESS_LEVELS.map((l,i)=><option key={i} value={i}>{t(l.name)}</option>)}</select>
         <select value={human} onChange={e=>{setHuman(e.target.value);reset(startFen)}}><option value="w">{t('You: White')}</option><option value="b">{t('You: Black')}</option></select></div>}

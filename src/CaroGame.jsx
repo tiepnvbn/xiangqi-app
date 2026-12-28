@@ -6,6 +6,7 @@ import {OnlineSetup} from './NewRoom.jsx';
 import {makeHost} from './engineHost.js';
 import {consumeLoad} from './account/store.js';
 import {SaveButton} from './account/AccountUI.jsx';
+import {useGameSound} from './sound.js';
 const CS=32;
 const ld=(k,d)=>{try{const v=localStorage.getItem('caro_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem('caro_'+k,JSON.stringify(v))}catch(e){}};
@@ -19,6 +20,8 @@ export default function CaroGame({onHome,online}){
   const b=useMemo(()=>{const a=newBoard(N);for(const m of moves)a[m.i]=m.p;return a},[moves,N]);
   const last=moves.length?moves[moves.length-1]:null,win=useMemo(()=>last?winAt(b,N,last.i,rule):null,[b,last,N,rule]);
   const draw=!win&&moves.length>=N*N,over=!!win||draw,turn=playerAt(moves.length),ai=vs==='ai';
+  const meP=online?(online.seat>=0?online.seat+1:null):(ai?human:null);
+  useGameSound({n:moves.length,kind:'stone',outcome:over?(win?(meP&&last.p!==meP?'lose':'win'):'draw'):null});
   // online: follow the room's move list (X = first seat); report five-in-a-row / full board
   const fromRoom=ms=>ms.map((m,k)=>({i:+m,p:playerAt(k)})).filter(m=>Number.isInteger(m.i)&&m.i>=0&&m.i<N*N);
   const onMoves=online?online.moves.join('|'):'';
@@ -61,7 +64,7 @@ export default function CaroGame({onHome,online}){
       <h2 style={{margin:0}}>{t('Gomoku (Five in a Row)')}</h2><div className="msg">{t(status)}</div>
       {online&&online.bar}{note&&<div className="note">{t(note)}</div>}
       <div className="note" style={{color:'#bbb'}}>{t('Move ')}{moves.length}{last?` · last: ${String.fromCharCode(97+last.i%N)}${N-((last.i/N)|0)} by ${name(last.p)}`:''}</div>
-      {!online&&<div className="row"><button className={ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);set('vs',setVs,'ai')}}>{t('vs AI')}</button><button className={!ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);set('vs',setVs,'two')}}>{t('2 players')}</button><button className={showOn?'on':''} onClick={()=>setShowOn(true)}>{t('Online')}</button></div>}
+      {!online&&<div className="row seg"><button className={ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);set('vs',setVs,'ai')}}>{t('vs AI')}</button><button className={!ai&&!showOn?'on':''} onClick={()=>{setShowOn(false);set('vs',setVs,'two')}}>{t('2 players')}</button><button className={showOn?'on':''} onClick={()=>setShowOn(true)}>{t('Online')}</button></div>}
       {!online&&showOn&&<OnlineSetup game="caro" onGo={(id,g)=>{location.hash='#/room/'+(g||'x')+'/'+id}}/>}
       {ai&&!showOn&&<div className="row"><select value={lv} onChange={e=>set('lv',setLv,+e.target.value)}>{CARO_LEVELS.map((l,i)=><option key={i} value={i}>{t(l.name)}</option>)}</select>
         <select value={human} onChange={e=>{setHuman(+e.target.value);reset()}}><option value={1}>{t('You: X (first)')}</option><option value={2}>{t('You: O (second)')}</option></select></div>}
