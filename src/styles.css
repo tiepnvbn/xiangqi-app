@@ -160,3 +160,6 @@ button.sndbtn.on{background:var(--s2);color:var(--jade);border-color:#2c7a5c}
 .evbar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#b22,#e0554a);transition:width .35s}
 .evbar b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;text-shadow:0 1px 2px #000}
 .cands{display:flex;flex-wrap:wrap;gap:4px}
+
+.gr{margin-left:2px;font-size:11px;font-weight:700}.gr.g2{color:#e5534b}.gr.g1{color:#e8a13a}
+.mv .gr.g2{color:#ff6b61}

@@ -91,6 +91,23 @@ export default function App({game='std',onHome,online:onl}){
     return()=>{clearTimeout(tm);ajob.current++};
   },[anaOn,view,states.length,b,turn]);
   useEffect(()=>()=>{awk.current&&awk.current.terminate()},[]);
+  const [rev,setRev]=useState(null),rvk=useRef(),rvid=useRef(0);
+  useEffect(()=>{setRev(null);rvid.current++},[states[0],hist.length===0]);
+  const stopReview=()=>{rvid.current++;setRev(null)};
+  const runReview=()=>{
+    if(up||onl||mode!=='play'||n<1)return;const id=++rvid.current,N=n,sts=states.slice(),loss=Array(N).fill(null),best=Array(N).fill(null);
+    rvk.current??=makeHost(()=>new Worker(new URL('./engine.worker.js',import.meta.url),{type:'module'}),()=>import('./engineTask.js').then(m=>m.runTask));
+    setRev({done:0,total:N,loss,best});let k=0;
+    const next=()=>{if(id!==rvid.current)return;if(k>=N){setRev(r=>r&&{...r,done:N,fin:true});return}
+      const st=sts[k],mv0=sts[k+1].last;
+      rvk.current.run({id:k+1,analyse:true,all:true,b:st.b,turn:st.turn,timeline:sts.slice(0,k+1).map(x=>({b:x.b,turn:x.turn})),ms:500,depth:7},d=>{
+        if(id!==rvid.current)return;const a=d.analysis;
+        if(a&&a.lines.length&&mv0){const top=a.lines[0],pl=a.lines.find(l=>l.move[0]===mv0[0]&&l.move[1]===mv0[1]);
+          if(pl){const sg=st.turn==='w'?1:-1;loss[k]=Math.max(0,(top.score-pl.score)*sg);best[k]=top.move}}
+        k++;setRev({done:k,total:N,loss:loss.slice(),best:best.slice()});next()})};
+    next()};
+  const grade=l=>l===null||l===undefined?'':l>=300?'??':l>=150?'?':l>=70?'?!':'';
+  const revSum=rev&&rev.loss?[0,1].map(side=>{const c={'??':0,'?':0,'?!':0};rev.loss.forEach((l,i)=>{if((i%2===0?states[0].turn:states[0].turn==='w'?'b':'w')===(side===0?'w':'b')){const g=grade(l);if(g)c[g]++}});return c}):null;
   const click=i=>{
     if(mode==='edit'){
       if(b[i]&&pal!=='x'){setFix(i);return}   // tapping a piece opens a choice panel: nothing is replaced by accident
@@ -207,10 +224,14 @@ export default function App({game='std',onHome,online:onl}){
         return <><div className="evbar" title={txt}><i style={{width:pct+'%'}}/><b>{txt}</b></div>
           <div className="note">{t('Depth')} {anaRes.depth}{anaRes.stale?' …':''}</div>
           <div className="cands">{anaRes.lines.slice(0,3).map((l,i)=><button key={i} className="mv" onClick={()=>{if(view===null&&!over&&(vs==='two'||turn===human)&&!onl)move(l.move)}}>{moveText(anaRes.b,l.move,anaRes.turn)} <span className="note">{(l.score>0?'+':'')+(l.score/100).toFixed(2)}</span></button>)}</div></>})()}</div>}
+      {!up&&mode==='play'&&!onl&&n>=1&&<div className="row"><button onClick={rev&&!rev.fin?stopReview:runReview}>{rev&&!rev.fin?t('Stop review')+` ${rev.done}/${rev.total}`:t('Review game')}</button></div>}
+      {rev&&revSum&&<div className="ana">{rev.fin&&<div className="note">{[t('Red'),t('Black')].map((nm,i)=>`${nm}: ${revSum[i]['??']} ?? · ${revSum[i]['?']} ? · ${revSum[i]['?!']} ?!`).join('   |   ')}</div>}
+        {rev.fin&&<div className="note">{t('??  blunder (-3.0 or worse) · ?  mistake (-1.5) · ?!  inaccuracy (-0.7)')}</div>}
+        {cur>=1&&rev.loss[cur-1]!==null&&rev.loss[cur-1]!==undefined&&grade(rev.loss[cur-1])&&rev.best[cur-1]&&<div className="note">{t('Better was')}: <button className="mv" onClick={()=>{}}>{moveText(states[cur-1].b,rev.best[cur-1],states[cur-1].turn)}</button> (−{(rev.loss[cur-1]/100).toFixed(2)})</div>}</div>}
       {up&&<UpInfo b={b} hid={hid}/>}
       {mode==='play'&&<><div className="hist" ref={histRef}>{mv.length===0&&<span className="note">{t('No moves yet')}</span>}
         {mv.map((t,i)=>{const first=states[0].turn,mover=i%2===0?first:first==='w'?'b':'w';
-          return <span key={i}>{mover==='w'&&<span className="no">{Math.floor((i+(first==='w'?0:1))/2)+1}.</span>}<button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{t}</button></span>})}</div>
+          return <span key={i}>{mover==='w'&&<span className="no">{Math.floor((i+(first==='w'?0:1))/2)+1}.</span>}<button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{t}{rev&&rev.loss&&grade(rev.loss[i])&&<b className={'gr g'+grade(rev.loss[i]).length}>{grade(rev.loss[i])}</b>}</button></span>})}</div>
         <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button>{sv&&<button onClick={()=>setView(null)}>{t('Back to game')}</button>}</div>
         {sv&&!onl&&<div className="row"><button onClick={playFrom}>{t('Play from this position')}</button></div>}
         <div className="row"><button onClick={copyMoves}>{t('Copy moves')}</button><button onClick={downloadGame}>{t('Download game')}</button></div></>}

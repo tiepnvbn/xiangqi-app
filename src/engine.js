@@ -155,4 +155,4 @@ export function analyse(req){
     for(const{m}of lines){make(m,0);pushH(0);const sc=-search(d-1,-INF,INF,1);hp--;unmake(m,0);if(stop){ok=false;break}cur.push({m,s:sc})}
     if(!ok)break;cur.sort((a,b)=>b.s-a.s);lines=cur;done=d;
     if(Math.abs(cur[0].s)>MATE-200||Date.now()-t0>budget*0.5)break}
-  return{depth:done,ms:Date.now()-t0,lines:lines.slice(0,5).map(x=>({move:[x.m&127,x.m>>7],score:x.s*sign}))}}
+  return{depth:done,ms:Date.now()-t0,lines:lines.slice(0,req.all?lines.length:5).map(x=>({move:[x.m&127,x.m>>7],score:x.s*sign}))}}
