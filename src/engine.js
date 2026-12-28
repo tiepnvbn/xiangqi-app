@@ -142,3 +142,17 @@ export function scoreMoves(req){
     for(const[f,t]of req.moves){const m=f|(t<<7);make(m,0);pushH(0);const sc=-search(d-1,-INF,INF,1);hp--;unmake(m,0);out.push(sc)}
     return out}
   finally{LOOSE=old}}
+
+// Analysis: exact-window score of every legal root move, deepening until the time budget runs out.
+// req: {b, turn, timeline, ms?, depth?}. Scores are from Red's point of view (centipawn-ish). Returns {depth, lines:[{move,score}] best first, ms}.
+export function analyse(req){
+  loadTimeline(req.timeline,req.b,req.turn);TK.fill(0);HIST.fill(0);for(const k of KIL)k.fill(0);nodes=0;stop=false;
+  const t0=Date.now(),sd=side,sign=sd?-1:1,maxD=req.depth||12,budget=req.ms||1500;deadline=t0+budget;
+  const roots=[];{const n=gen(0,sd,false),L=MV[0].slice(0,n);for(const m of L){make(m,0);if(!inCheck(sd))roots.push(m);unmake(m,0)}}
+  if(!roots.length)return{depth:0,lines:[],ms:0,over:true,mated:inCheck(sd)};
+  let lines=roots.map(m=>({m,s:0})),done=0;
+  for(let d=1;d<=maxD;d++){const cur=[];let ok=true;
+    for(const{m}of lines){make(m,0);pushH(0);const sc=-search(d-1,-INF,INF,1);hp--;unmake(m,0);if(stop){ok=false;break}cur.push({m,s:sc})}
+    if(!ok)break;cur.sort((a,b)=>b.s-a.s);lines=cur;done=d;
+    if(Math.abs(cur[0].s)>MATE-200||Date.now()-t0>budget*0.5)break}
+  return{depth:done,ms:Date.now()-t0,lines:lines.slice(0,5).map(x=>({move:[x.m&127,x.m>>7],score:x.s*sign}))}}

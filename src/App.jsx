@@ -2,7 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {t,useLang} from './i18n.js';
 import {START,parse,parseLoose,toFen,legal,apply,inCheck,red,pseudo,checkers,kingOf,outcome} from './xq.js';
 import {detect,finishCore,recognize,decodeTemplates,corrections,packTemplate,fixCell,loadUserTemplates,addUserTemplates,clearUserTemplates} from './vision.js';
-import {notes,gameText} from './notation.js';
+import {notes,gameText,moveText} from './notation.js';
 import {makeHost} from './engineHost.js';
 import {newGame,legalUp,pseudoUp,applyUp,inCheckUp,checkersUp,kingSq,outcomeUp,unseen,FULL} from './jieqi.js';
 import TPL from './templates.json';
@@ -80,6 +80,17 @@ export default function App({game='std',onHome,online:onl}){
     return()=>{job.current++;setBusy(false)};
   },[b,hid,turn,mode,human,lv,over,up,vs]);
   useEffect(()=>()=>{wk.current&&wk.current.terminate()},[]);
+  const [ana,setAna]=useState(()=>{try{return localStorage.getItem('ana_v1')==='1'}catch(e){return false}}),[anaRes,setAnaRes]=useState(null),awk=useRef(),ajob=useRef(0);
+  const anaOn=ana&&!up&&mode==='play'&&!onl;
+  useEffect(()=>{try{localStorage.setItem('ana_v1',ana?'1':'0')}catch(e){}},[ana]);
+  useEffect(()=>{
+    if(!anaOn){setAnaRes(null);return}
+    const k=view??(states.length-1),st=states[k],tlA=states.slice(0,k+1).map(x=>({b:x.b,turn:x.turn})),id=++ajob.current;setAnaRes(r=>r&&{...r,stale:true});
+    const tm=setTimeout(()=>{awk.current??=makeHost(()=>new Worker(new URL('./engine.worker.js',import.meta.url),{type:'module'}),()=>import('./engineTask.js').then(m=>m.runTask));
+      awk.current.run({id,analyse:true,b:st.b,turn:st.turn,timeline:tlA,ms:1800,depth:14},d=>{if(d.id!==ajob.current)return;setAnaRes(d.analysis?{...d.analysis,b:st.b,turn:st.turn}:null)})},350);
+    return()=>{clearTimeout(tm);ajob.current++};
+  },[anaOn,view,states.length,b,turn]);
+  useEffect(()=>()=>{awk.current&&awk.current.terminate()},[]);
   const click=i=>{
     if(mode==='edit'){
       if(b[i]&&pal!=='x'){setFix(i);return}   // tapping a piece opens a choice panel: nothing is replaced by accident
@@ -161,6 +172,9 @@ export default function App({game='std',onHome,online:onl}){
       {MARKS.map(([r,c])=><path key={'m'+r+c} d={markPath(r,c)} fill="none" stroke="#5a3a1a" strokeWidth="1.5"/>)}
       {dLast&&<><circle cx={px(dLast[0])} cy={py(dLast[0])} r="22" fill="none" stroke="#c9a000" strokeWidth="3" strokeDasharray="5 4"/>
         <circle cx={px(dLast[1])} cy={py(dLast[1])} r="27" fill="rgba(255,214,0,.35)" stroke="#e6b800" strokeWidth="3"/></>}
+      {anaOn&&anaRes&&anaRes.lines&&anaRes.lines[0]&&!over&&(()=>{const[f,t2]=anaRes.lines[0].move,x1=px(f),y1=py(f),x2=px(t2),y2=py(t2),a=Math.atan2(y2-y1,x2-x1),sx=x1+Math.cos(a)*14,sy=y1+Math.sin(a)*14,ex=x2-Math.cos(a)*12,ey=y2-Math.sin(a)*12;
+        return <g pointerEvents="none" opacity={anaRes.stale?.35:.85}><line x1={sx} y1={sy} x2={ex} y2={ey} stroke="#1e88e5" strokeWidth="6" strokeLinecap="round"/>
+          <polygon points={`${x2-Math.cos(a)*4},${y2-Math.sin(a)*4} ${ex-Math.sin(a)*9},${ey+Math.cos(a)*9} ${ex+Math.sin(a)*9},${ey-Math.cos(a)*9}`} fill="#1e88e5"/></g>})()}
       {datk.map(i=><circle key={'a'+i} cx={px(i)} cy={py(i)} r="26" fill="none" stroke="#e53935" strokeWidth="3" strokeDasharray="4 3"/>)}
       {dKing>=0&&<circle cx={px(dKing)} cy={py(dKing)} r="26" fill="rgba(229,57,53,.35)" stroke="#e53935" strokeWidth="4"><animate attributeName="r" values="24;31;24" dur="0.9s" repeatCount="indefinite"/></circle>}
       {!sv&&learnedCells.map(i=><circle key={'l'+i} cx={px(i)} cy={py(i)} r="28" fill="none" stroke="#ab47bc" strokeWidth="3" strokeDasharray="3 3"/>)}
@@ -187,6 +201,12 @@ export default function App({game='std',onHome,online:onl}){
       {vs==='ai'&&!showOn&&<div className="row"><select value={lv} onChange={e=>setLv(+e.target.value)}>{LEVELS.map((l,i)=><option key={i} value={i}>{t(l)}</option>)}</select>
         <select value={human} onChange={e=>setHuman(e.target.value)}><option value="w">{t('You: Red')}</option><option value="b">{t('You: Black')}</option></select></div>}
       <div className="row">{!onl&&<button onClick={undo}>{t('Undo')}</button>}<button onClick={()=>setFlip(f=>!f)}>{t('Flip board')}</button>{!onl&&<button onClick={()=>startVariant(variant)}>{t('New game')}</button>}{!onl&&mode==='play'&&<><SaveButton game={up?'jieqi':'xiangqi'} slot={L&&L.id} getSave={getSave}/><ShareButton game={up?'jieqi':'xiangqi'} getSave={getSave}/></>}</div>
+      {!up&&mode==='play'&&!onl&&<div className="row"><button className={ana?'on':''} onClick={()=>setAna(a=>!a)}>{t('Analysis')}</button></div>}
+      {anaOn&&<div className="ana">{!anaRes?<span className="note">{t('Analysing…')}</span>:anaRes.lines.length===0?<span className="note">{t('No legal moves')}</span>:(()=>{
+        const sc=anaRes.lines[0].score,mate=Math.abs(sc)>25000,pct=mate?(sc>0?100:0):50+50*Math.tanh(sc/450),txt=mate?(sc>0?t('Red wins'):t('Black wins')):(sc>0?'+':'')+(sc/100).toFixed(2);
+        return <><div className="evbar" title={txt}><i style={{width:pct+'%'}}/><b>{txt}</b></div>
+          <div className="note">{t('Depth')} {anaRes.depth}{anaRes.stale?' …':''}</div>
+          <div className="cands">{anaRes.lines.slice(0,3).map((l,i)=><button key={i} className="mv" onClick={()=>{if(view===null&&!over&&(vs==='two'||turn===human)&&!onl)move(l.move)}}>{moveText(anaRes.b,l.move,anaRes.turn)} <span className="note">{(l.score>0?'+':'')+(l.score/100).toFixed(2)}</span></button>)}</div></>})()}</div>}
       {up&&<UpInfo b={b} hid={hid}/>}
       {mode==='play'&&<><div className="hist" ref={histRef}>{mv.length===0&&<span className="note">{t('No moves yet')}</span>}
         {mv.map((t,i)=>{const first=states[0].turn,mover=i%2===0?first:first==='w'?'b':'w';
