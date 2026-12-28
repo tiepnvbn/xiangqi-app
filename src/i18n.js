@@ -131,6 +131,8 @@ const VI={
 "Link copied ✓":"Đã sao chép liên kết ✓",
 "Could not copy the link":"Không sao chép được liên kết",
 "This link is not valid.":"Liên kết này không hợp lệ.",
+'Analysis':'Phân tích','Analysing…':'Đang phân tích…','No legal moves':'Không còn nước đi','Red wins':'Đỏ thắng','Black wins':'Đen thắng','Depth':'Độ sâu',
+'Review game':'Review ván cờ','Stop review':'Dừng review','Better was':'Nên đi','??  blunder (-3.0 or worse) · ?  mistake (-1.5) · ?!  inaccuracy (-0.7)':'??  sai lầm nặng (mất ≥3.0) · ?  sai lầm (≥1.5) · ?!  chưa chính xác (≥0.7)',
 };
 const nm=s=>VI[s]||s;
 const ord=(x)=>x;
@@ -266,6 +268,8 @@ const ZH={
 "Link copied ✓":"链接已复制 ✓",
 "Could not copy the link":"无法复制链接",
 "This link is not valid.":"此链接无效。",
+'Analysis':'分析','Analysing…':'分析中…','No legal moves':'无合法着法','Red wins':'红胜','Black wins':'黑胜','Depth':'深度',
+'Review game':'复盘','Stop review':'停止复盘','Better was':'更好的是','??  blunder (-3.0 or worse) · ?  mistake (-1.5) · ?!  inaccuracy (-0.7)':'??  大错(≥3.0) · ?  错着(≥1.5) · ?!  缓着(≥0.7)',
 };
 const RULES_ZH=[
  [/^Komi ([\d.]+)$/,(m,a)=>`贴目 ${a}`],

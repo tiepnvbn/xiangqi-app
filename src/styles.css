@@ -154,3 +154,12 @@ button.sndbtn.on{background:var(--s2);color:var(--jade);border-color:#2c7a5c}
 .resume b{display:block;font-family:Georgia,serif;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.resume span{color:#bcd8cc;font-size:12.5px}
 .resume .x{min-width:0;padding:6px 9px;background:transparent;border-color:transparent;color:#9fe0c3}
 .oc{font-weight:700}.oc.win{color:#8fe08f}.oc.lose{color:#ff8a80}.oc.draw{color:#e8b45a}.saverow a.btn{padding:6px 10px;font-size:13px}
+
+.ana{background:#17130f;border:1px solid var(--line,#3a322a);border-radius:12px;padding:8px;display:grid;gap:6px}
+.evbar{position:relative;height:20px;border-radius:10px;background:#222;overflow:hidden;border:1px solid #000}
+.evbar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#b22,#e0554a);transition:width .35s}
+.evbar b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;text-shadow:0 1px 2px #000}
+.cands{display:flex;flex-wrap:wrap;gap:4px}
+
+.gr{margin-left:2px;font-size:11px;font-weight:700}.gr.g2{color:#e5534b}.gr.g1{color:#e8a13a}
+.mv .gr.g2{color:#ff6b61}
