@@ -10,6 +10,7 @@ import {OnlineSetup} from './NewRoom.jsx';
 import {consumeLoad} from './account/store.js';
 import {SaveButton,ShareButton} from './account/AccountUI.jsx';
 import {useAutoSave} from './account/last.js';
+import {useShowMoves} from './showMoves.js';
 import {useGameSound} from './sound.js';
 // compact save format: board as 90 chars ('.' = empty), face-down flags as 90 x 0/1
 const encB=(b,h)=>({b:b.map(c=>c||'.').join(''),h:h?h.map(x=>x?1:0).join(''):''});
@@ -91,6 +92,7 @@ export default function App({game='std',onHome,online:onl}){
     return()=>{clearTimeout(tm);ajob.current++};
   },[anaOn,view,states.length,b,turn]);
   useEffect(()=>()=>{awk.current&&awk.current.terminate()},[]);
+  const [showMv,toggleMv]=useShowMoves();
   const [rev,setRev]=useState(null),rvk=useRef(),rvid=useRef(0);
   useEffect(()=>{setRev(null);rvid.current++},[states[0],hist.length===0]);
   const stopReview=()=>{rvid.current++;setRev(null)};
@@ -229,10 +231,10 @@ export default function App({game='std',onHome,online:onl}){
         {rev.fin&&<div className="note">{t('??  blunder (-3.0 or worse) · ?  mistake (-1.5) · ?!  inaccuracy (-0.7)')}</div>}
         {cur>=1&&rev.loss[cur-1]!==null&&rev.loss[cur-1]!==undefined&&grade(rev.loss[cur-1])&&rev.best[cur-1]&&<div className="note">{t('Better was')}: <button className="mv" onClick={()=>{}}>{moveText(states[cur-1].b,rev.best[cur-1],states[cur-1].turn)}</button> (−{(rev.loss[cur-1]/100).toFixed(2)})</div>}</div>}
       {up&&<UpInfo b={b} hid={hid}/>}
-      {mode==='play'&&<><div className="hist" ref={histRef}>{mv.length===0&&<span className="note">{t('No moves yet')}</span>}
+      {mode==='play'&&<>{(showMv||!!rev)&&<div className="hist" ref={histRef}>{mv.length===0&&<span className="note">{t('No moves yet')}</span>}
         {mv.map((t,i)=>{const first=states[0].turn,mover=i%2===0?first:first==='w'?'b':'w';
-          return <span key={i}>{mover==='w'&&<span className="no">{Math.floor((i+(first==='w'?0:1))/2)+1}.</span>}<button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{t}{rev&&rev.loss&&grade(rev.loss[i])&&<b className={'gr g'+grade(rev.loss[i]).length}>{grade(rev.loss[i])}</b>}</button></span>})}</div>
-        <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button>{sv&&<button onClick={()=>setView(null)}>{t('Back to game')}</button>}</div>
+          return <span key={i}>{mover==='w'&&<span className="no">{Math.floor((i+(first==='w'?0:1))/2)+1}.</span>}<button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{t}{rev&&rev.loss&&grade(rev.loss[i])&&<b className={'gr g'+grade(rev.loss[i]).length}>{grade(rev.loss[i])}</b>}</button></span>})}</div>}
+        <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button><button className={showMv?'on':''} onClick={toggleMv}>{t(showMv?'Hide moves':'Show moves')}</button>{sv&&<button onClick={()=>setView(null)}>{t('Back to game')}</button>}</div>
         {sv&&!onl&&<div className="row"><button onClick={playFrom}>{t('Play from this position')}</button></div>}
         <div className="row"><button onClick={copyMoves}>{t('Copy moves')}</button><button onClick={downloadGame}>{t('Download game')}</button></div></>}
       {mode==='edit'&&<>
