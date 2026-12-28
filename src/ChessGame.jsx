@@ -64,6 +64,9 @@ export default function ChessGame({onHome,online}){
   const undo=()=>{if(!n)return;const k=ai&&turn===human?2:1;sf.current&&sf.current.cancel();setHist(h=>h.slice(0,Math.max(0,h.length-k)));setSel(null);setView(null);setNote('')};
   const playFrom=()=>{if(view===null)return;setHist(h=>h.slice(0,view));setView(null)};
   const loadFen=()=>{try{const c=new Chess(fenIn.trim());reset(c.fen())}catch(e){setMsg('Invalid FEN')}};
+  const [impOpen,setImpOpen]=useState(false),[impText,setImpText]=useState('');
+  const importPgn=txt=>{try{const c=new Chess();c.loadPgn(String(txt||'').trim());const h=c.history();if(!h.length)throw new Error('empty');const hd=c.header(),st=hd&&hd.FEN&&hd.SetUp!=='0'?hd.FEN:START_FEN;
+    reset(st);setVs('two');setHist(h);setView(0);setImpOpen(false);setMsg(`${h.length} ${t('moves')} ${t('loaded.')}`)}catch(e){setMsg('Could not read this PGN.')}};
   const pgn=()=>{const c=new Chess(startFen);hist.forEach(s=>c.move(s));return c.pgn()};
   const copy=async()=>{try{await navigator.clipboard.writeText(pgn());setMsg('PGN copied.')}catch(e){setMsg('Could not copy; use Download instead.')}};
   const download=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([pgn()],{type:'text/plain'}));a.download='chess-game.pgn';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
@@ -113,6 +116,9 @@ export default function ChessGame({onHome,online}){
         {mvRows.map(([i,a,b])=><span key={i}><span className="no">{Math.floor((i+startTurn)/2)+1}{startTurn&&i===0?'…':'.'}</span><button className={'mv'+(cur===i+1?' cur':'')} onClick={()=>goto(i+1)}>{a}</button>{b&&<button className={'mv'+(cur===i+2?' cur':'')} onClick={()=>goto(i+2)}>{b}</button>}</span>)}</div>
       <div className="row"><button onClick={()=>goto(0)}>⏮</button><button onClick={()=>goto(cur-1)}>◀</button><button onClick={()=>goto(cur+1)}>▶</button><button onClick={()=>goto(n)}>⏭</button>{view!==null&&<button onClick={()=>setView(null)}>{t('Back to game')}</button>}</div>
       {view!==null&&!online&&<div className="row"><button onClick={playFrom}>{t('Play from this position')}</button></div>}
-      <div className="row"><button onClick={copy} disabled={!n}>{t('Copy PGN')}</button><button onClick={download} disabled={!n}>{t('Download PGN')}</button></div>
+      <div className="row"><button onClick={copy} disabled={!n}>{t('Copy PGN')}</button><button onClick={download} disabled={!n}>{t('Download PGN')}</button>{!online&&<button className={impOpen?'on':''} onClick={()=>setImpOpen(x=>!x)}>{t('Import PGN')}</button>}</div>
+      {!online&&impOpen&&<div className="fixbox"><div className="note">{t('Paste a PGN game record or choose a file.')}</div>
+        <textarea value={impText} onChange={e=>setImpText(e.target.value)} rows={6} placeholder={'1. e4 e5 2. Nf3 Nc6 3. Bb5 a6'} style={{width:'100%',boxSizing:'border-box',background:'#17130f',color:'#eee',border:'1px solid #352e25',borderRadius:12,padding:8}}/>
+        <div className="row"><input type="file" accept=".pgn,.txt,text/plain" onChange={async e=>{const f=e.target.files[0];e.target.value='';if(f)try{setImpText(await f.text())}catch(x){setMsg('Could not read the file.')}}}/><button className="on" onClick={()=>importPgn(impText)}>{t('Load')}</button></div></div>}
       {!online&&<div className="row"><input value={fenIn} onChange={e=>setFenIn(e.target.value)} placeholder={t('FEN')}/><button onClick={loadFen}>{t('Load')}</button><button onClick={()=>setFenIn(game.fen())}>{t('Get')}</button></div>}
     </div></div>}

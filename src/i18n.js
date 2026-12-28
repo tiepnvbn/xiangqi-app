@@ -131,6 +131,17 @@ const VI={
 "Link copied ✓":"Đã sao chép liên kết ✓",
 "Could not copy the link":"Không sao chép được liên kết",
 "This link is not valid.":"Liên kết này không hợp lệ.",
+"Notation":"Ký hiệu",
+"Import game":"Nhập kỳ phổ",
+"Paste a game record (Chinese, Vietnamese, WXF, ICCS/UCI, PGN, DhtmlXQ) or choose a file.":"Dán kỳ phổ (ký hiệu Trung Quốc, tiếng Việt, WXF, ICCS/UCI, PGN, DhtmlXQ) hoặc chọn tệp.",
+"No moves found in this text.":"Không tìm thấy nước đi nào trong văn bản này.",
+"loaded.":"đã nạp.",
+"Stopped at":"Dừng ở",
+"move":"nước",
+"Could not read the file.":"Không đọc được tệp.",
+"Import PGN":"Nhập PGN",
+"Paste a PGN game record or choose a file.":"Dán kỳ phổ PGN hoặc chọn tệp.",
+"Could not read this PGN.":"Không đọc được PGN này.",
 };
 const nm=s=>VI[s]||s;
 const ord=(x)=>x;
@@ -266,6 +277,17 @@ const ZH={
 "Link copied ✓":"链接已复制 ✓",
 "Could not copy the link":"无法复制链接",
 "This link is not valid.":"此链接无效。",
+"Notation":"记谱法",
+"Import game":"导入棋谱",
+"Paste a game record (Chinese, Vietnamese, WXF, ICCS/UCI, PGN, DhtmlXQ) or choose a file.":"粘贴棋谱（中文、越南文、WXF、ICCS/UCI、PGN、DhtmlXQ）或选择文件。",
+"No moves found in this text.":"文本中没有找到着法。",
+"loaded.":"已载入。",
+"Stopped at":"停在",
+"move":"第",
+"Could not read the file.":"无法读取文件。",
+"Import PGN":"导入 PGN",
+"Paste a PGN game record or choose a file.":"粘贴 PGN 棋谱或选择文件。",
+"Could not read this PGN.":"无法读取此 PGN。",
 };
 const RULES_ZH=[
  [/^Komi ([\d.]+)$/,(m,a)=>`贴目 ${a}`],
