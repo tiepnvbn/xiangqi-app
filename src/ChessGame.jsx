@@ -7,6 +7,7 @@ import {consumeLoad} from './account/store.js';
 import {SaveButton,ShareButton} from './account/AccountUI.jsx';
 import {useAutoSave} from './account/last.js';
 import {useGameSound} from './sound.js';
+import {ChessDefs,BoardShade,Piece,SQ_LIGHT,SQ_DARK} from './ChessPieces.jsx';
 const GLYPH={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 const FILES='abcdefgh',START_FEN='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 const ld=(k,d)=>{try{const v=localStorage.getItem('chess_'+k);return v===null?d:JSON.parse(v)}catch(e){return d}};
@@ -82,18 +83,18 @@ export default function ChessGame({onHome,online}){
   const getSave=()=>({title:`${t('Chess')} · ${hist.length} ${t('moves')}`,data:{startFen,hist,vs:vsRaw,lv,human}});
   useAutoSave({game:'chess',n:hist.length,over:over,online:online,getSave});
   return <div className="wrap"><div className="boardbox sq">
-    <svg className="board" viewBox="0 0 400 400" style={{background:'#b58863'}}>
-      {sq.map(s=><rect key={s.name} x={s.x} y={s.y} width="50" height="50" fill={s.dark?'#b58863':'#f0d9b5'} onClick={()=>click(s.name)}/>)}
+    <svg className="board" viewBox="0 0 400 400" style={{background:'#a07040'}}><ChessDefs/>
+      {sq.map(s=><rect key={s.name} x={s.x} y={s.y} width="50" height="50" fill={s.dark?SQ_DARK:SQ_LIGHT} onClick={()=>click(s.name)}/>)}
+      <BoardShade/>
       {lastMove&&[lastMove.from,lastMove.to].map(q=>{const[x,y]=sqXY(q,fl);return <rect key={'l'+q} x={x-25} y={y-25} width="50" height="50" fill="rgba(255,214,0,.45)" pointerEvents="none"/>})}
       {kingSq&&(()=>{const[x,y]=sqXY(kingSq,fl);return <circle cx={x} cy={y} r="24" fill="rgba(229,57,53,.5)" stroke="#e53935" strokeWidth="3" pointerEvents="none"><animate attributeName="r" values="21;26;21" dur="0.9s" repeatCount="indefinite"/></circle>})()}
       {sel&&view===null&&(()=>{const[x,y]=sqXY(sel,fl);return <rect x={x-25} y={y-25} width="50" height="50" fill="rgba(40,170,110,.45)" pointerEvents="none"/>})()}
-      {board.flat().filter(Boolean).map(p=>{const[x,y]=sqXY(p.square,fl),w=p.color==='w';return <text key={p.square} x={x} y={y+14} textAnchor="middle" fontSize="42" pointerEvents="none"
-        fontFamily="'Segoe UI Symbol','Noto Sans Symbols 2','Apple Symbols','DejaVu Sans',serif" fill={w?'#fff':'#1a1a1a'} stroke={w?'#222':'#ddd'} strokeWidth={w?1.4:.6} paintOrder="stroke">{GLYPH[p.type]+'︎'}</text>})}
+      {board.flat().filter(Boolean).map(p=>{const[x,y]=sqXY(p.square,fl);return <g key={p.square} transform={`translate(${x} ${y}) scale(.9)`} pointerEvents="none"><Piece type={p.type} color={p.color} lift={sel===p.square&&view===null?4:0}/></g>})}
       {legal.map(m=>{const[x,y]=sqXY(m.to,fl),cap=!!game.get(m.to)||m.flags.includes('e');return cap?<circle key={m.to} cx={x} cy={y} r="22" fill="none" stroke="rgba(40,170,110,.8)" strokeWidth="4" pointerEvents="none"/>:<circle key={m.to} cx={x} cy={y} r="8" fill="rgba(40,170,110,.75)" pointerEvents="none"/>})}
       {[0,1,2,3,4,5,6,7].map(i=><g key={i} fontSize="10" fontWeight="700" pointerEvents="none"><text x="2" y={i*50+11} fill={(i+(fl?1:0))%2===0?'#b58863':'#f0d9b5'}>{fl?i+1:8-i}</text><text x={i*50+41} y="397" fill={(i+(fl?0:1))%2===0?'#b58863':'#f0d9b5'}>{FILES[fl?7-i:i]}</text></g>)}
       {promo&&<g><rect width="400" height="400" fill="rgba(0,0,0,.5)"/><rect x="60" y="150" width="280" height="100" rx="10" fill="#2d2924" stroke="#a33" strokeWidth="2"/>
         {['q','r','b','n'].map((t,i)=><g key={t} onClick={()=>play({from:promo.from,to:promo.to,promotion:t})} style={{cursor:'pointer'}}><rect x={70+i*65} y={165} width="60" height="70" rx="8" fill="#3d372f"/>
-          <text x={100+i*65} y={217} textAnchor="middle" fontSize="48" fontFamily="'Segoe UI Symbol','Noto Sans Symbols 2','Apple Symbols','DejaVu Sans',serif" fill={turn==='w'?'#fff':'#1a1a1a'} stroke={turn==='w'?'#222':'#ddd'} strokeWidth="1" paintOrder="stroke">{GLYPH[t]+'︎'}</text></g>)}</g>}
+          <g transform={`translate(${100+i*65} 200) scale(1.35)`}><Piece type={t} color={turn}/></g></g>)}</g>}
     </svg></div>
     <div className="panel">
       <div className="row"><button onClick={onHome}>{t('← All games')}</button></div>
